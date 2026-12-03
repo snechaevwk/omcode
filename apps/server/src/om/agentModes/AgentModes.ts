@@ -8,6 +8,7 @@ import {
   AgentModesDocument,
   AgentModesError,
   type AgentModesLaunchInput,
+  type AgentModesRunUsage,
   type AgentRole,
   agentStepOutcomes,
   CommandId,
@@ -43,6 +44,8 @@ import * as ProjectService from "../../project/ProjectService.ts";
 import {
   AgentReport,
   applyReport,
+  bumpCounter,
+  isCycle,
   move,
   nextStep,
   type RunRecord,
@@ -50,6 +53,7 @@ import {
   stepOf,
 } from "./flow.ts";
 import { defaultDocument } from "./presets.ts";
+import { sumUsage } from "./runUsage.ts";
 import {
   nextPlanStepId,
   reportDetails,
@@ -101,6 +105,8 @@ export class AgentModes extends Context.Service<
     ) => Effect.Effect<ThreadLaunch.ThreadLaunchResult, AgentModesError>;
     readonly run: (runId: string) => Stream.Stream<AgentModeRun | null>;
     readonly control: (input: AgentModesControlInput) => Effect.Effect<void, AgentModesError>;
+    /** Tokens and estimated cost of every thread the run used, per role and in total. */
+    readonly runUsage: (runId: string) => Effect.Effect<AgentModesRunUsage, AgentModesError>;
   }
 >()("t3/om/agentModes/AgentModes") {}
 
@@ -393,7 +399,11 @@ const make = Effect.gen(function* () {
       if (Option.isSome(report)) return { record, report: report.value, threadId: turn.threadId };
       if (turn.attempt >= 1) return yield* fail(`The ${role.name} ended without a report.`);
       const again = yield* sendTurn(record, role, reportAgainPrompt, schema, 1);
-      record = yield* save({ ...record, turn: { ...again, attempt: 1 } });
+      record = yield* save({
+        ...record,
+        turn: { ...again, attempt: 1 },
+        run: bumpCounter(record.run, "reportRetries"),
+      });
     }
   });
 
@@ -457,7 +467,7 @@ const make = Effect.gen(function* () {
       });
       return false;
     }
-    const moved = move(record, step.id, next.step, next.handoff);
+    const moved = move(record, step.id, next.step, next.handoff, isCycle(step, outcome));
     if (moved.limit !== null) {
       yield* save({
         ...moved.record,
@@ -738,7 +748,7 @@ const make = Effect.gen(function* () {
         held: null,
         note: note === "" ? null : note,
         run: {
-          ...run,
+          ...bumpCounter(run, "redos"),
           status: "running",
           waiting: null,
           detail: null,
@@ -767,9 +777,36 @@ const make = Effect.gen(function* () {
     yield* save({
       ...record,
       turn: run.status === "failed" ? null : record.turn,
-      run: { ...run, status: "running", waiting: null, detail: null, edges: {}, handoffs: 0 },
+      run: {
+        ...bumpCounter(run, run.status === "failed" ? "stepRetries" : "limitOverrides"),
+        status: "running",
+        waiting: null,
+        detail: null,
+        edges: {},
+        handoffs: 0,
+      },
     });
     yield* startDriving(run.runId);
+  });
+
+  const runUsage = Effect.fn("AgentModes.runUsage")(function* (runId: string) {
+    const record = yield* getRecord(runId);
+    const roles = yield* Effect.forEach(
+      Object.entries(record.run.roleThreads),
+      ([roleId, threadId]) =>
+        threads.getThreadShell(ThreadId.make(threadId)).pipe(
+          Effect.map((shell) => shell?.usage ?? null),
+          Effect.orElseSucceed(() => null),
+          Effect.map((usage) => ({
+            roleId,
+            roleName: roleOf(record, roleId)?.name ?? roleId,
+            threadId,
+            usage,
+          })),
+        ),
+      { concurrency: 4 },
+    );
+    return { total: sumUsage(roles.map((role) => role.usage)), roles };
   });
 
   // Runs that were going when the server stopped go on.
@@ -791,6 +828,7 @@ const make = Effect.gen(function* () {
         Stream.changesWith((left, right) => left === right),
       ),
     control,
+    runUsage,
   });
 });
 

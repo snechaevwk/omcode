@@ -1,9 +1,18 @@
 import { validateAgentMode } from "@t3tools/contracts";
 import { describe, expect, it } from "vitest";
 
-import { applyReport, move, nextStep, type RunRecord, stepOf } from "./flow.ts";
+import {
+  applyReport,
+  bumpCounter,
+  isCycle,
+  move,
+  nextStep,
+  type RunRecord,
+  stepOf,
+} from "./flow.ts";
 import { BUILTIN_MODES, BUILTIN_ROLES } from "./presets.ts";
 import { reportDetails, stepPrompt } from "./prompts.ts";
+import { sumUsage } from "./runUsage.ts";
 
 const team = BUILTIN_MODES.find((mode) => mode.id === "team")!;
 
@@ -186,5 +195,42 @@ describe("report details", () => {
     expect(
       reportDetails({ outcome: "fail", summary: "Failed." }, { testOutput: "1 failing" }),
     ).toBe("Output (end):\n1 failing");
+  });
+});
+
+describe("run counters", () => {
+  it("counts work sent back along failure routes, not triage decisions or success", () => {
+    expect(isCycle(step("qa"), "changes")).toBe(true);
+    expect(isCycle(step("tests"), "fail")).toBe(true);
+    expect(isCycle(step("qa"), "pass")).toBe(false);
+    expect(isCycle(step("review"), "revise")).toBe(false);
+    let record = recordFor();
+    record = move(record, "qa", "review", true, true).record;
+    record = move(record, "review", "implement", true, false).record;
+    record = move(record, "qa", "review", true, true).record;
+    expect(record.run.counters?.cycles).toEqual({ "qa->review": 2 });
+    expect(bumpCounter(bumpCounter(record.run, "redos"), "redos").counters?.redos).toBe(2);
+  });
+
+  it("adds up the usage of a run's threads", () => {
+    const usage = (input: number, cost: number | null) => ({
+      turns: 1,
+      inputTokens: input,
+      cachedInputTokens: 0,
+      outputTokens: 10,
+      reasoningTokens: 0,
+      estimatedCostUsd: cost,
+      unpricedTurns: cost === null ? 1 : 0,
+    });
+    expect(sumUsage([null, null])).toBeNull();
+    expect(sumUsage([usage(100, 0.5), null, usage(50, null), usage(1, 0.25)])).toEqual({
+      turns: 3,
+      inputTokens: 151,
+      cachedInputTokens: 0,
+      outputTokens: 30,
+      reasoningTokens: 0,
+      estimatedCostUsd: 0.75,
+      unpricedTurns: 1,
+    });
   });
 });

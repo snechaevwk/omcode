@@ -3,12 +3,13 @@
  * and the commands that change them. Shared by web and mobile.
  */
 import { WS_METHODS } from "@t3tools/contracts";
-import type { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 
 import type * as EnvironmentRegistry from "./connection/registry.ts";
 import {
   createAtomCommandScheduler,
   createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./state/runtime.ts";
 
@@ -21,14 +22,28 @@ export function createAgentModesAtoms<R, E>(
     mode: "serial" as const,
     key: ({ environmentId }: { readonly environmentId: string }) => environmentId,
   };
+  const run = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:om:agent-mode-run",
+    tag: WS_METHODS.omAgentModesSubscribeRun,
+  });
   return {
     document: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:om:agent-modes",
       tag: WS_METHODS.omAgentModesSubscribe,
     }),
-    run: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-      label: "environment-data:om:agent-mode-run",
-      tag: WS_METHODS.omAgentModesSubscribeRun,
+    run,
+    // Read again whenever the run moves; a step's tokens land when its turn ends.
+    runUsage: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:om:agent-mode-run-usage",
+      tag: WS_METHODS.omAgentModesRunUsage,
+      refreshIntervalMs: 30_000,
+      refreshTrigger: ({ environmentId, input }) =>
+        Atom.make((get) => {
+          const current = AsyncResult.getOrElse(get(run({ environmentId, input })), () => null);
+          return current?.run === null || current === null
+            ? null
+            : `${current.run.updatedAt}:${current.run.status}`;
+        }),
     }),
     saveRole: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:om:agent-modes:save-role",

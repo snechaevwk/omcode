@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 import { ModelSelection } from "./modelSelection.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
 import { OrchestrationV2ThreadLaunchInput } from "./orchestrationV2.ts";
+import { ThreadUsageSummary } from "./omThreadUsage.ts";
 
 const Slug = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,47}$/));
 
@@ -196,6 +197,29 @@ export const AgentModeRunEntry = Schema.Struct({
 });
 export type AgentModeRunEntry = typeof AgentModeRunEntry.Type;
 
+/** How often a run had to go round again. Absent on runs from before it was counted. */
+export const AgentModeRunCounters = Schema.Struct({
+  /** A role ended its turn without a valid report and was asked again. */
+  reportRetries: Schema.Number,
+  /** A failed step was tried again (Retry step). */
+  stepRetries: Schema.Number,
+  /** A step was redone with a note after the user saw its report. */
+  redos: Schema.Number,
+  /** The run went on past a loop limit (Continue anyway). */
+  limitOverrides: Schema.Number,
+  /** Work sent back along a non-success route, by `from->to`: failed tests, changes, blocked. */
+  cycles: Schema.Record(Schema.String, Schema.Number),
+});
+export type AgentModeRunCounters = typeof AgentModeRunCounters.Type;
+
+export const EMPTY_AGENT_MODE_RUN_COUNTERS: AgentModeRunCounters = {
+  reportRetries: 0,
+  stepRetries: 0,
+  redos: 0,
+  limitOverrides: 0,
+  cycles: {},
+};
+
 export const AgentModeRunStatus = Schema.Literals([
   "running",
   /** Waits for the user: an approval, or a limit that was reached. */
@@ -233,6 +257,7 @@ export const AgentModeRun = Schema.Struct({
   handoffs: Schema.Number,
   /** Role id → the thread it works in. The lead role's is the run's own thread. */
   roleThreads: Schema.Record(Schema.String, Schema.String),
+  counters: Schema.optional(AgentModeRunCounters),
   startedAt: Schema.String,
   updatedAt: Schema.String,
 });
@@ -255,6 +280,20 @@ export const AgentModesLaunchInput = Schema.Struct({
 export type AgentModesLaunchInput = typeof AgentModesLaunchInput.Type;
 export const AgentModesSubscribeRunInput = Schema.Struct({ runId: Schema.String });
 export const AgentModesRunUpdate = Schema.Struct({ run: Schema.NullOr(AgentModeRun) });
+export const AgentModesRunUsageInput = Schema.Struct({ runId: Schema.String });
+/** Tokens and estimated cost of the run's threads, per role and in total. */
+export const AgentModesRunUsage = Schema.Struct({
+  total: Schema.NullOr(ThreadUsageSummary),
+  roles: Schema.Array(
+    Schema.Struct({
+      roleId: Schema.String,
+      roleName: Schema.String,
+      threadId: Schema.String,
+      usage: Schema.NullOr(ThreadUsageSummary),
+    }),
+  ),
+});
+export type AgentModesRunUsage = typeof AgentModesRunUsage.Type;
 export const AgentModesControlInput = Schema.Struct({
   runId: Schema.String,
   action: Schema.Literals(["approve", "redo", "continue", "abort"]),

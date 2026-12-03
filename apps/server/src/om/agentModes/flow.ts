@@ -5,6 +5,8 @@ import {
   AGENT_ROUTE_RETURN,
   type AgentMode,
   AgentModeRun,
+  type AgentModeRunCounters,
+  EMPTY_AGENT_MODE_RUN_COUNTERS,
   type AgentModeStep,
   type AgentPlanStep,
   agentStepOutcomes,
@@ -171,14 +173,44 @@ export const nextStep = (record: RunRecord, step: AgentModeStep, outcome: string
   return { type: "step", step: target, handoff: true };
 };
 
+/** The run with one more of a counted event. */
+export const bumpCounter = (
+  run: AgentModeRun,
+  key: Exclude<keyof AgentModeRunCounters, "cycles">,
+): AgentModeRun => {
+  const counters = run.counters ?? EMPTY_AGENT_MODE_RUN_COUNTERS;
+  return { ...run, counters: { ...counters, [key]: counters[key] + 1 } };
+};
+
+/**
+ * Whether following `outcome` out of `step` sends work back: failed tests, requested changes,
+ * a blocked step. A triage's outcomes are decisions, not failures, so they never count.
+ */
+export const isCycle = (step: AgentModeStep, outcome: string): boolean =>
+  step.report !== "triage" && outcome !== agentStepOutcomes(step)[0];
+
 /** The record after moving from `from` to `to`, and the limit that move broke, if any. */
 export const move = (
   record: RunRecord,
   from: string,
   to: string,
   handoff: boolean,
+  cycle = false,
 ): { readonly record: RunRecord; readonly limit: string | null } => {
-  const run = record.run;
+  const counted = record.run.counters ?? EMPTY_AGENT_MODE_RUN_COUNTERS;
+  const run =
+    handoff && cycle
+      ? {
+          ...record.run,
+          counters: {
+            ...counted,
+            cycles: {
+              ...counted.cycles,
+              [`${from}->${to}`]: (counted.cycles[`${from}->${to}`] ?? 0) + 1,
+            },
+          },
+        }
+      : record.run;
   const visits = { ...run.visits, [to]: (run.visits[to] ?? 0) + 1 };
   if (!handoff) {
     return { record: { ...record, run: { ...run, current: to, visits } }, limit: null };

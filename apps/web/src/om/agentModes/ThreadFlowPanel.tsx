@@ -5,11 +5,19 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  AgentModeRun,
-  AgentModeRunEntry,
-  AgentModesControlInput,
-  EnvironmentId,
+import {
+  formatEstimatedCost,
+  formatThreadUsageInline,
+  threadUsageTotalTokens,
+} from "@t3tools/client-runtime/om-thread-usage";
+import { formatTokens } from "@t3tools/shared/usageFormat";
+import {
+  type AgentModeRun,
+  type AgentModeRunEntry,
+  type AgentModesRunUsage,
+  EMPTY_AGENT_MODE_RUN_COUNTERS,
+  type AgentModesControlInput,
+  type EnvironmentId,
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon, UsersRoundIcon } from "lucide-react";
@@ -60,6 +68,9 @@ function RunPanel({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<number | null>(null);
+  const usage = useEnvironmentQuery(
+    agentModes.runUsage({ environmentId, input: { runId: run.runId } }),
+  ).data;
   const control = useAtomCommand(agentModes.control, {
     label: "agent mode control",
     reportFailure: false,
@@ -126,7 +137,18 @@ function RunPanel({
             {role !== undefined ? ` (${role.name})` : ""}
           </span>
         ) : null}
-        <span className={cn("ml-auto shrink-0 text-xs font-medium", STATUS_CLASS[run.status])}>
+        {usage?.total ? (
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+            {formatThreadUsageInline(usage.total)}
+          </span>
+        ) : null}
+        <span
+          className={cn(
+            "shrink-0 text-xs font-medium",
+            !usage?.total && "ml-auto",
+            STATUS_CLASS[run.status],
+          )}
+        >
           {statusText[run.status]}
         </span>
       </button>
@@ -146,6 +168,7 @@ function RunPanel({
           {run.detail !== null && run.status !== "running" ? (
             <p className="text-xs text-muted-foreground">{run.detail}</p>
           ) : null}
+          <RunStats run={run} usage={usage} />
           {run.plan !== null && run.plan.steps.length > 0 ? (
             <div className="space-y-1">
               <p className="text-xs font-medium">
@@ -295,5 +318,104 @@ function HandoffRow({
         </div>
       ) : null}
     </li>
+  );
+}
+
+function formatDuration(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return minutes > 0 ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
+}
+
+/** Tokens, time, and how often the run went round again. */
+function RunStats({
+  run,
+  usage,
+}: {
+  readonly run: AgentModeRun;
+  readonly usage: AgentModesRunUsage | null;
+}) {
+  const gt = useGT();
+  const counters = run.counters ?? EMPTY_AGENT_MODE_RUN_COUNTERS;
+  const cycles = Object.entries(counters.cycles).toSorted(([, left], [, right]) => right - left);
+  const cycleTotal = cycles.reduce((sum, [, count]) => sum + count, 0);
+  const retries = counters.reportRetries + counters.stepRetries;
+  const active = run.status === "running" || run.status === "waiting";
+  // An active run's time is as of its last move; it is read again on the next one.
+  const elapsed = Date.parse(run.updatedAt) - Date.parse(run.startedAt);
+  const total = usage?.total ?? null;
+  const cost = total === null ? null : formatEstimatedCost(total);
+  return (
+    <div className="space-y-1.5 text-xs">
+      <p className="font-medium">{gt("Stats")}</p>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
+        <Stat label={gt("Tokens")}>
+          {total === null
+            ? "–"
+            : `${formatTokens(threadUsageTotalTokens(total))}${cost === null ? "" : ` ${cost}`}`}
+        </Stat>
+        <Stat label={active ? gt("Running for") : gt("Took")}>{formatDuration(elapsed)}</Stat>
+        <Stat label={gt("Steps run")}>{String(run.history.length)}</Stat>
+        <Stat label={gt("Cycles")}>{String(cycleTotal)}</Stat>
+        <Stat label={gt("Retries")}>{String(retries)}</Stat>
+        <Stat label={gt("Redos")}>{String(counters.redos)}</Stat>
+        <Stat label={gt("Limit overrides")}>{String(counters.limitOverrides)}</Stat>
+      </dl>
+      {total !== null ? (
+        <p className="text-muted-foreground">
+          {gt("In {input} · out {output} tokens", {
+            input: formatTokens(total.inputTokens),
+            output: formatTokens(total.outputTokens),
+          })}
+        </p>
+      ) : null}
+      {cycleTotal > 0 ? (
+        <p className="text-muted-foreground">
+          {gt("Sent back: {cycles}", {
+            cycles: cycles
+              .map(([edge, count]) => `${edge.replace("->", " → ")} ×${count}`)
+              .join(", "),
+          })}
+        </p>
+      ) : null}
+      {retries > 0 ? (
+        <p className="text-muted-foreground">
+          {gt("Retries: {reports} asked again for a report, {steps} failed steps tried again", {
+            reports: counters.reportRetries,
+            steps: counters.stepRetries,
+          })}
+        </p>
+      ) : null}
+      {usage !== null && usage.roles.length > 0 ? (
+        <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground">
+          {usage.roles.map((entry) => {
+            const color = run.roles.find((role) => role.id === entry.roleId)?.color;
+            return (
+              <li key={entry.roleId} className="flex items-center gap-1">
+                <span
+                  className="size-1.5 rounded-full"
+                  style={{ backgroundColor: color ?? "var(--color-muted-foreground)" }}
+                />
+                <span className="text-foreground">{entry.roleName}</span>
+                <span className="tabular-nums">
+                  {entry.usage === null ? "–" : formatThreadUsageInline(entry.usage)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function Stat({ label, children }: { readonly label: string; readonly children: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 sm:block">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium tabular-nums">{children}</dd>
+    </div>
   );
 }

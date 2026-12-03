@@ -2517,6 +2517,7 @@ export const layerWsRpc = (
         [WS_METHODS.omAgentModesSubscribeRun]: (input) =>
           agentModes.run(input.runId).pipe(Stream.map((run) => ({ run }))),
         [WS_METHODS.omAgentModesControl]: (input) => agentModes.control(input).pipe(Effect.as({})),
+        [WS_METHODS.omAgentModesRunUsage]: (input) => agentModes.runUsage(input.runId),
         [WS_METHODS.guestShareCreate]: (input) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(guestShares.create(input)),
