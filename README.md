@@ -65,9 +65,19 @@ An agent mode is a team of **agent roles** and a flow between them. Pick one whe
 - **Retry step** after a failure.
 - **Abort** at any time.
 
+**Run stats.** The panel header shows the run's tokens and estimated cost. The panel itself has a **Stats** block:
+
+- tokens in and out, and the estimated cost, added up over every thread the run used, and split per role
+- how long the run took, and how many steps ran
+- **cycles**: how often work was sent back (failed tests, requested changes, a blocked step), and along which route, for example `tests → review ×1`
+- **retries**: a role asked again for its report, or a failed step tried again
+- **redos**, and **limit overrides** (Continue anyway)
+
 ![A run waiting for approval after the architect's plan](./fork/screenshots/agent-modes-approval.png)
 
 ![A finished run with one step's report opened](./fork/screenshots/agent-modes-step-output.png)
+
+![Run stats: tokens per role, cycles and retries](./fork/screenshots/agent-modes-stats.png)
 
 **Manage roles and modes** in **Settings → Agent modes**:
 
