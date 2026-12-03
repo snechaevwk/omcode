@@ -211,6 +211,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly freshContext?: boolean;
   /** Defaults to true. Callers with their own retry queue opt out so a dead socket fails fast. */
   readonly resendAfterSocketLoss?: boolean;
+  /** OM Code: start a new thread as a run of this agent mode instead of a solo thread. */
+  readonly agentModeId?: string;
 }
 
 export interface InterruptThreadTurnInput extends ThreadCommandInput {
@@ -825,7 +827,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
                 ? {}
                 : { branch: bootstrap.branch }),
             };
-    const launch = request(ORCHESTRATION_V2_WS_METHODS.launchThread, {
+    const launchInput = {
       commandId,
       creationSource: input.creationSource ?? "web",
       threadId: input.threadId,
@@ -843,7 +845,14 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
         ...(context ? { context } : {}),
         attachments,
       },
-    });
+    };
+    const launch =
+      input.agentModeId !== undefined && bootstrap !== undefined
+        ? request(WS_METHODS.omAgentModesLaunch, {
+            modeId: input.agentModeId,
+            launch: launchInput,
+          })
+        : request(ORCHESTRATION_V2_WS_METHODS.launchThread, launchInput);
     return yield* resend ? resendAfterSocketLoss(launch) : launch;
   }
 

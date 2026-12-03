@@ -1,3 +1,4 @@
+import { readAgentModeChoice } from "~/om/agentModes/modeChoice";
 import * as Equal from "effect/Equal";
 import { msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -1578,6 +1579,8 @@ export function useComposerSend(input: ComposerSendInput) {
           )
         : null;
       if (backgroundThreadRef) beginBackgroundDraftSubmissionByRef(backgroundThreadRef);
+      const agentModeId =
+        isLocalDraftThread && draftId !== null ? readAgentModeChoice(draftId) : null;
       const startPromise = startThreadTurn({
         environmentId,
         input: {
@@ -1600,6 +1603,7 @@ export function useComposerSend(input: ComposerSendInput) {
           dispatchMode: turnDispatchMode,
           ...(freshArm === undefined ? {} : { freshContext: true }),
           ...(bootstrap ? { bootstrap } : {}),
+          ...(agentModeId === null ? {} : { agentModeId }),
           createdAt: messageCreatedAt,
         },
       });
