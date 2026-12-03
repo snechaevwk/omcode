@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { applyReport, move, nextStep, type RunRecord, stepOf } from "./flow.ts";
 import { BUILTIN_MODES, BUILTIN_ROLES } from "./presets.ts";
-import { stepPrompt } from "./prompts.ts";
+import { reportDetails, stepPrompt } from "./prompts.ts";
 
 const team = BUILTIN_MODES.find((mode) => mode.id === "team")!;
 
@@ -160,5 +160,31 @@ describe("agent mode flow", () => {
     ).toEqual({
       type: "end",
     });
+  });
+});
+
+describe("report details", () => {
+  it("lists what a report carries beyond its summary", () => {
+    expect(
+      reportDetails(
+        {
+          outcome: "changes",
+          summary: "One problem.",
+          issues: [
+            {
+              title: "No test",
+              detail: "Nothing covers it.",
+              severity: "high",
+              location: "a.ts:1",
+            },
+          ],
+        },
+        { planStep: "s1: One" },
+      ),
+    ).toBe("Plan step s1: One\n\nIssues:\n- No test (high) at a.ts:1: Nothing covers it.");
+    expect(reportDetails({ outcome: "done", summary: "Done." })).toBeUndefined();
+    expect(
+      reportDetails({ outcome: "fail", summary: "Failed." }, { testOutput: "1 failing" }),
+    ).toBe("Output (end):\n1 failing");
   });
 });

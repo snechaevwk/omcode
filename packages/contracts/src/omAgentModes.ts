@@ -189,6 +189,8 @@ export const AgentModeRunEntry = Schema.Struct({
   by: Schema.String,
   outcome: Schema.String,
   summary: Schema.String,
+  /** The rest of the report: the plan, issues, decisions, or the end of the test output. */
+  details: Schema.optional(Schema.String),
   threadId: Schema.NullOr(Schema.String),
   at: Schema.String,
 });

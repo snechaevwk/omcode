@@ -52,6 +52,7 @@ import {
 import { defaultDocument } from "./presets.ts";
 import {
   nextPlanStepId,
+  reportDetails,
   openPullRequestPrompt,
   reportAgainPrompt,
   reportSchema,
@@ -254,6 +255,10 @@ const make = Effect.gen(function* () {
 
   const roleOf = (record: RunRecord, id: string | undefined) =>
     record.run.roles.find((role) => role.id === id);
+  const planStepLabel = (record: RunRecord, id: string) => {
+    const planStep = record.run.plan?.steps.find((candidate) => candidate.id === id);
+    return planStep === undefined ? id : `${id}: ${planStep.title}`;
+  };
   const leadRoleId = (record: RunRecord) => stepOf(record.run.mode, record.run.mode.start)?.role;
 
   /** Waits for a turn to end and returns how it ended. */
@@ -470,7 +475,19 @@ const make = Effect.gen(function* () {
     outcome: string,
     summary: string,
     threadId: string | null,
-  ) => now.pipe(Effect.map((at) => ({ step: step.id, by, outcome, summary, threadId, at })));
+    details?: string,
+  ) =>
+    now.pipe(
+      Effect.map((at) => ({
+        step: step.id,
+        by,
+        outcome,
+        summary,
+        ...(details === undefined ? {} : { details }),
+        threadId,
+        at,
+      })),
+    );
 
   /** Drives the run until it ends or waits for the user. */
   const drive = Effect.fn("AgentModes.drive")(function* (runId: string) {
@@ -491,12 +508,14 @@ const make = Effect.gen(function* () {
           record = yield* save({ ...record, turn });
         }
         const ended = yield* waitFor(record.run.projectId, turn.threadId, turn.turnId);
+        const reply = yield* replyOf(turn.threadId, ended);
         const entry = yield* historyEntry(
           step,
           lead.name,
           ended.status,
-          (yield* replyOf(turn.threadId, ended)).slice(0, 400),
+          reply.slice(0, 400),
           turn.threadId,
+          reply.length > 400 ? reply : undefined,
         );
         yield* save({
           ...record,
@@ -540,8 +559,21 @@ const make = Effect.gen(function* () {
           threadId = done.threadId;
         }
       }
+      const details = reportDetails(report, {
+        ...(step.foreach === true && record.planStep !== null
+          ? { planStep: planStepLabel(record, record.planStep) }
+          : {}),
+        testOutput: step.kind === "action" ? record.testOutput : null,
+      });
       record = applyReport({ ...record, turn: null, note: null }, step, report);
-      const entry = yield* historyEntry(step, by, report.outcome, report.summary, threadId);
+      const entry = yield* historyEntry(
+        step,
+        by,
+        report.outcome,
+        report.summary,
+        threadId,
+        details,
+      );
       record = { ...record, run: { ...record.run, history: [...record.run.history, entry] } };
       if (step.approve === true) {
         yield* save({

@@ -3,7 +3,7 @@
 import { type AgentModeStep, type AgentRole, agentStepOutcomes } from "@t3tools/contracts";
 import type * as Schema from "effect/Schema";
 
-import { pendingPlanStep, type RunRecord } from "./flow.ts";
+import { type AgentReport, pendingPlanStep, type RunRecord } from "./flow.ts";
 
 type JsonSchema = Readonly<Record<string, Schema.Json>>;
 
@@ -160,3 +160,52 @@ export const openPullRequestPrompt = (record: RunRecord): string => {
 /** Next plan step for a `foreach` step, if any is pending. */
 export const nextPlanStepId = (record: RunRecord): string | null =>
   pendingPlanStep(record.run)?.id ?? null;
+
+/** The parts of a report beyond its summary, as text a person reads in the run panel. */
+export const reportDetails = (
+  report: AgentReport,
+  extra: { readonly planStep?: string; readonly testOutput?: string | null } = {},
+): string | undefined => {
+  const parts: Array<string> = [];
+  if (extra.planStep !== undefined) parts.push(`Plan step ${extra.planStep}`);
+  if (report.steps !== undefined && report.steps.length > 0) {
+    parts.push(
+      [
+        "Plan:",
+        ...report.steps.map((step) => `- ${step.id}: ${step.title}\n  ${step.instructions}`),
+      ].join("\n"),
+    );
+  }
+  if (report.testCommand) parts.push(`Tests: ${report.testCommand}`);
+  if (report.issues !== undefined && report.issues.length > 0) {
+    parts.push(
+      [
+        "Issues:",
+        ...report.issues.map(
+          (issue) =>
+            `- ${issue.title}${issue.severity ? ` (${issue.severity})` : ""}${issue.location ? ` at ${issue.location}` : ""}: ${issue.detail}`,
+        ),
+      ].join("\n"),
+    );
+  }
+  if (report.accepted !== undefined && report.accepted.length > 0) {
+    parts.push(["Accepted:", ...report.accepted.map((title) => `- ${title}`)].join("\n"));
+  }
+  if (report.rejected !== undefined && report.rejected.length > 0) {
+    parts.push(
+      ["Rejected:", ...report.rejected.map((entry) => `- ${entry.issue}: ${entry.reason}`)].join(
+        "\n",
+      ),
+    );
+  }
+  if (report.newSteps !== undefined && report.newSteps.length > 0) {
+    parts.push(
+      [
+        "New plan steps:",
+        ...report.newSteps.map((step) => `- ${step.id}: ${step.title}\n  ${step.instructions}`),
+      ].join("\n"),
+    );
+  }
+  if (extra.testOutput) parts.push(`Output (end):\n${extra.testOutput}`);
+  return parts.length === 0 ? undefined : parts.join("\n\n");
+};

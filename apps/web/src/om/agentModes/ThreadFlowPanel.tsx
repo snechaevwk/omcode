@@ -5,7 +5,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { AgentModeRun, AgentModesControlInput, EnvironmentId } from "@t3tools/contracts";
+import type {
+  AgentModeRun,
+  AgentModeRunEntry,
+  AgentModesControlInput,
+  EnvironmentId,
+} from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon, UsersRoundIcon } from "lucide-react";
 import { useState } from "react";
@@ -54,6 +59,7 @@ function RunPanel({
   const [open, setOpen] = useState<boolean | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState<number | null>(null);
   const control = useAtomCommand(agentModes.control, {
     label: "agent mode control",
     reportFailure: false,
@@ -126,7 +132,17 @@ function RunPanel({
       </button>
       {expanded ? (
         <div className="space-y-3 border-t border-border px-3 pt-2 pb-3">
-          <FlowDiagram mode={run.mode} roles={run.roles} run={run} size="compact" />
+          <FlowDiagram
+            mode={run.mode}
+            roles={run.roles}
+            run={run}
+            size="compact"
+            selectedStep={shown === null ? null : (run.history[shown]?.step ?? null)}
+            onSelectStep={(stepId) => {
+              const latest = run.history.findLastIndex((entry) => entry.step === stepId);
+              setShown(latest === -1 ? null : latest);
+            }}
+          />
           {run.detail !== null && run.status !== "running" ? (
             <p className="text-xs text-muted-foreground">{run.detail}</p>
           ) : null}
@@ -162,29 +178,23 @@ function RunPanel({
             <div className="space-y-1">
               <p className="text-xs font-medium">
                 <T>Handoffs</T>
+                <span className="ml-2 font-normal text-muted-foreground">
+                  <T>Click a step or a row to see what it reported.</T>
+                </span>
               </p>
-              <ul className="max-h-36 space-y-0.5 overflow-y-auto text-xs">
-                {run.history.map((entry) => (
-                  <li key={`${entry.at}:${entry.step}`} className="flex gap-2">
-                    <span className="w-20 shrink-0 truncate font-mono text-muted-foreground">
-                      {entry.step}
-                    </span>
-                    <span className="w-16 shrink-0 font-mono">{entry.outcome}</span>
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                      {entry.summary}
-                    </span>
-                    {entry.threadId !== null && entry.threadId !== run.runId ? (
-                      <button
-                        type="button"
-                        className="shrink-0 cursor-pointer text-primary underline-offset-2 hover:underline"
-                        onClick={() => openThread(entry.threadId!)}
-                      >
-                        {entry.by}
-                      </button>
-                    ) : (
-                      <span className="shrink-0 text-muted-foreground">{entry.by}</span>
-                    )}
-                  </li>
+              <ul className="max-h-72 space-y-0.5 overflow-y-auto text-xs">
+                {run.history.map((entry, index) => (
+                  <HandoffRow
+                    key={`${entry.at}:${entry.step}`}
+                    entry={entry}
+                    open={shown === index}
+                    onToggle={() => setShown(shown === index ? null : index)}
+                    onOpenThread={
+                      entry.threadId !== null && entry.threadId !== run.runId
+                        ? () => openThread(entry.threadId!)
+                        : undefined
+                    }
+                  />
                 ))}
               </ul>
             </div>
@@ -235,5 +245,55 @@ function RunPanel({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function HandoffRow({
+  entry,
+  open,
+  onToggle,
+  onOpenThread,
+}: {
+  readonly entry: AgentModeRunEntry;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+  readonly onOpenThread: (() => void) | undefined;
+}) {
+  const gt = useGT();
+  return (
+    <li className={cn("rounded-sm", open && "bg-muted/60")}>
+      <button
+        type="button"
+        aria-expanded={open}
+        className="flex w-full cursor-pointer gap-2 px-1 py-0.5 text-left hover:bg-muted/60"
+        onClick={onToggle}
+      >
+        <span className="w-20 shrink-0 truncate font-mono text-muted-foreground">{entry.step}</span>
+        <span className="w-16 shrink-0 font-mono">{entry.outcome}</span>
+        <span className={cn("min-w-0 flex-1 text-muted-foreground", !open && "truncate")}>
+          {open ? entry.by : entry.summary}
+        </span>
+        {open ? null : <span className="shrink-0 text-muted-foreground">{entry.by}</span>}
+      </button>
+      {open ? (
+        <div className="space-y-2 px-1 pt-1 pb-2">
+          <p className="whitespace-pre-wrap text-foreground">{entry.summary}</p>
+          {entry.details === undefined ? null : (
+            <pre className="max-h-60 overflow-auto rounded-sm bg-background p-2 font-mono text-3xs whitespace-pre-wrap text-muted-foreground">
+              {entry.details}
+            </pre>
+          )}
+          {onOpenThread === undefined ? null : (
+            <button
+              type="button"
+              className="cursor-pointer text-primary underline-offset-2 hover:underline"
+              onClick={onOpenThread}
+            >
+              {gt("Open the {role} thread", { role: entry.by })}
+            </button>
+          )}
+        </div>
+      ) : null}
+    </li>
   );
 }
