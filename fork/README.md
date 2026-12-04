@@ -9,5 +9,10 @@ own top-level directory means upstream can never collide with them.
 These files live on `work` and must never be committed to `main`, which is a
 byte-for-byte mirror of `upstream/main`.
 
-- `sync-fork.sh` — fast-forward `main` from upstream, then advance `work` on
-  top of it. Run `fork/sync-fork.sh --help` for options.
+- `sync-fork.sh` is legacy tooling. **Do not run it:** it can push `work`
+  directly and force-push `main`.
+
+Upstream syncs fast-forward the remote `main` mirror, then merge upstream into
+a separate `sync/upstream-YYYYMMDD` branch based on `origin/work`. Resolve conflicts
+without dropping fork behavior, validate with `vp run check:changed upstream/main`,
+and open a PR into `work`. Never push `work` directly or merge a sync PR automatically.

@@ -57,17 +57,17 @@ export function SidebarScheduledTasksPreview() {
       ) : (
         <div className="text-muted-foreground">
           {loading
-            ? gt("Loading…")
+            ? gt`Loading…`
             : failed
-              ? gt("Could not load scheduled tasks")
+              ? gt`Could not load scheduled tasks`
               : environmentIds.length === 0
-                ? gt("No connected environments")
-                : gt("No scheduled tasks")}
+                ? gt`No connected environments`
+                : gt`No scheduled tasks`}
         </div>
       )}
       {tasks.length > visible.length ? (
         <div className="mt-1.5 text-muted-foreground">
-          {gt("+{count} more", { count: tasks.length - visible.length })}
+          {gt`+${{ count: tasks.length - visible.length }} more`}
         </div>
       ) : null}
     </div>
