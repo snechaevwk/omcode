@@ -28,12 +28,12 @@ export function ThreadUsageInline(props: {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 font-mono tabular-nums text-muted-foreground",
+        "inline-block min-w-0 truncate font-mono text-xs tabular-nums text-muted-foreground",
         props.className,
       )}
     >
-      <span>{formatTokens(threadUsageTotalTokens(usage))}</span>
-      {cost ? <span className="text-foreground/70">{cost}</span> : null}
+      {formatTokens(threadUsageTotalTokens(usage))}
+      {cost ? ` ${cost}` : ""}
     </span>
   );
 }

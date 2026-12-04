@@ -2180,7 +2180,7 @@ export function threadRowItemNode(
       ) : null;
     case "usage":
       return content.usage ? (
-        <Text className={cn("font-mono text-xs tabular-nums", tone.text)}>
+        <Text className={cn("font-mono text-xs tabular-nums", tone.text)} numberOfLines={1}>
           {formatThreadUsageInline(content.usage)}
         </Text>
       ) : null;
@@ -2267,7 +2267,10 @@ export function ThreadRowLines(props: {
       return (
         <View
           key={token.key}
-          className={cn("min-w-0", grows ? "flex-1" : isTextItem(token) ? "shrink" : "shrink-0")}
+          className={cn(
+            "min-w-0",
+            grows ? "flex-1" : isTextItem(token) || token.id === "usage" ? "shrink" : "shrink-0",
+          )}
         >
           {node}
         </View>

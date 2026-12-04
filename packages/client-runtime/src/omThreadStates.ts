@@ -19,11 +19,25 @@ export const OM_THREAD_STATE_ORDER: ReadonlyArray<OmThreadState> = [
  * needs that bucket's attention.
  */
 export function omThreadStateOf(
-  status: OmThreadState | "waiting" | "preparing" | "request" | "limited",
+  status:
+    | OmThreadState
+    | "waiting"
+    | "preparing"
+    | "request"
+    | "limited"
+    | "connecting"
+    | "reconnecting"
+    | "offline",
 ): OmThreadState {
-  if (status === "waiting" || status === "preparing") return "working";
+  if (
+    status === "waiting" ||
+    status === "preparing" ||
+    status === "connecting" ||
+    status === "reconnecting"
+  )
+    return "working";
   if (status === "request") return "input";
-  if (status === "limited") return "failed";
+  if (status === "limited" || status === "offline") return "failed";
   return status;
 }
 

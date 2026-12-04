@@ -37,8 +37,7 @@ Install and authenticate at least one provider first:
 
 - Codex: [Codex CLI](https://developers.openai.com/codex/cli), then `codex login`
 - Claude: [Claude Code](https://claude.com/product/claude-code), then `claude auth login`
-- Cursor: [Cursor CLI](https://cursor.com/cli), then `agent login`
-- Grok Build: [Grok Build CLI](https://x.ai/cli), then `grok login`
+- Grok Build: enable **Settings → Providers → Grok Build** and choose **Sign in**. It uses the bundled SDK (provider ID `cursor`), not the retired Grok CLI/ACP integration; no CLI is required ([setup guide](./docs/user/providers-grok.md)).
 - OpenCode: [OpenCode](https://opencode.ai), then `opencode auth login`
 - Antigravity: enable it in Settings, then use **Install Antigravity** and **Sign in with Google**
 - Kiro: [Kiro CLI](https://kiro.dev/docs/cli/), then `kiro-cli login` ([setup guide](./docs/user/providers-kiro.md))

@@ -265,6 +265,17 @@ function previewThread(
     title: title,
     providerInstanceId,
     modelSelection: { instanceId: providerInstanceId, model: "preview" },
+    usage: ran
+      ? {
+          turns: 3,
+          inputTokens: 12000,
+          cachedInputTokens: 8000,
+          outputTokens: 2000,
+          reasoningTokens: 500,
+          estimatedCostUsd: 0.04,
+          unpricedTurns: 0,
+        }
+      : null,
     runtimeMode: "full-access",
     interactionMode: "default",
     branch: spec.branch,

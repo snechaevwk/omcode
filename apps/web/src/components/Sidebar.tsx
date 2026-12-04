@@ -474,6 +474,7 @@ function useSidebarThreads(input: {
   readonly omGroupActiveThreads:
     | ((list: EnvironmentThreadShell[]) => EnvironmentThreadShell[])
     | null;
+  readonly omGroupedSettledExpanded: boolean;
 }) {
   const {
     projectScopeKey,
@@ -549,7 +550,7 @@ function useSidebarThreads(input: {
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const olderSettledShelf = useOlderSettledShelf({
     scopes: olderSettledScopes([...serverConfigs.keys()], scopedProjectKeys),
-    expanded: settledShelfExpanded,
+    expanded: settledShelfExpanded || input.omGroupedSettledExpanded,
     visibleCount: settledVisibleCount,
   });
   const listedSettledThreads = settledThreads.filter(olderSettledShelf.isListed);
@@ -612,7 +613,7 @@ function useSidebarThreads(input: {
       : projectFolders.flatMap((folder) => folder.threads)),
     ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
-    ...renderedSettledThreads,
+    ...(input.omGroupedSettledExpanded ? visibleSettledThreads : renderedSettledThreads),
   ];
   const sectionByThreadKey = new Map<string, SidebarSection>();
   for (const [list, section] of [
@@ -662,6 +663,7 @@ function useSidebarThreads(input: {
         return next;
       }),
     renderedSettledThreads,
+    visibleSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
     orderedThreadKeys: orderedThreads.map(threadShellKey),
@@ -1094,6 +1096,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     (state) => state.routinesExpandedGroupKeys,
   );
   const omSetRoutinesExpanded = useSidebarGroupingStore((state) => state.setRoutinesExpanded);
+  const omGroupedSettledExpanded =
+    omGroupByProject &&
+    (Object.keys(omExpandedSettledKeys).length > 0 ||
+      Object.values(omRoutinesExpandedKeys).some(Boolean));
   const omProjectGroupByProjectKey = new Map<string, SidebarProjectSnapshot>(
     projectGroups.flatMap((group) =>
       group.memberProjects.map(
@@ -1552,6 +1558,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     toggleProjectFolder,
     toggleProjectFolderShowAll,
     renderedSettledThreads,
+    visibleSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
     orderedThreadKeys,
@@ -1582,6 +1589,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
     omGroupActiveThreads,
+    omGroupedSettledExpanded,
   });
 
   // Ranked across environments as the palette ranks them, so one
@@ -2209,7 +2217,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const omSections = omGroupByProject
     ? buildProjectSections({
         active: activeThreads,
-        settled: settledThreads,
+        settled: visibleSettledThreads,
         groupKeyOf: omGroupKeyOf,
         groupOrder:
           scopedProjectGroups.length > 0
@@ -4199,7 +4207,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     }
                     return items;
                   })()}
-                  {omSections === null && settledShelfExpanded && hiddenSettledCount > 0 ? (
+                  {(omSections === null ? settledShelfExpanded : omGroupedSettledExpanded) &&
+                  hiddenSettledCount > 0 ? (
                     <li className="list-none">
                       <button
                         type="button"

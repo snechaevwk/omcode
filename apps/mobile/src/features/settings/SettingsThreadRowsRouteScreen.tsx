@@ -74,6 +74,15 @@ function useSampleContent() {
     },
     branch: "t3/mobile-workflows",
     issues: [{ displayKey: "#41" }, { displayKey: "#42" }],
+    usage: {
+      turns: 3,
+      inputTokens: 12000,
+      cachedInputTokens: 8000,
+      outputTokens: 2000,
+      reasoningTokens: 500,
+      estimatedCostUsd: 0.04,
+      unpricedTurns: 0,
+    },
     pr: presentThreadPr(
       {
         number: 18642,
@@ -113,6 +122,7 @@ function useSampleContent() {
     title: gt({ context: "sample thread title" })`Quick question about the sidebar`,
     branch: null,
     issues: undefined,
+    usage: null,
     pr: null,
     environmentLabel: null,
     agents: null,
