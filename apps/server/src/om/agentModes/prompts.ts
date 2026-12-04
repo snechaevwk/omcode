@@ -3,7 +3,7 @@
 import { type AgentModeStep, type AgentRole, agentStepOutcomes } from "@t3tools/contracts";
 import type * as Schema from "effect/Schema";
 
-import { type AgentReport, pendingPlanStep, type RunRecord } from "./flow.ts";
+import { type AgentReport, pendingPlanStep, type RunRecord, stepOf } from "./flow.ts";
 
 type JsonSchema = Readonly<Record<string, Schema.Json>>;
 
@@ -87,6 +87,32 @@ export const reportSchema = (step: AgentModeStep): JsonSchema => {
   }
 };
 
+/** The checkout the run's threads share; unknown while a new worktree is still being made. */
+export interface RunCheckout {
+  readonly path: string | null;
+  readonly branch: string | null;
+}
+
+const where = (checkout: RunCheckout | null): string =>
+  checkout?.path
+    ? `\`${checkout.path}\`${checkout.branch ? ` (branch \`${checkout.branch}\`)` : ""}`
+    : "this thread's checkout";
+
+/**
+ * Roles must not leave the shared checkout: the next role reviews it and the test step runs in
+ * it. Agents with their own branch or workspace habits otherwise commit elsewhere.
+ */
+const checkoutRule = (record: RunRecord, checkout: RunCheckout | null): string => {
+  const opensPullRequest = record.run.mode.steps.some((step) => step.action === "open_pr");
+  return [
+    `## Checkout\nEvery role in this run works in one checkout: ${where(checkout)}. The other roles review it and the run's tests run in it, so work only there.`,
+    "Do not create or move to another worktree, workspace or clone, do not switch branches, and do not commit or push.",
+    opensPullRequest
+      ? "The run commits and opens the pull request at the end."
+      : "The changes stay uncommitted for the user to review.",
+  ].join(" ");
+};
+
 const BUILTIN_ASK: Record<string, string> = {
   plan: "Write the implementation plan for the task. Each step must be small and independently verifiable.",
   work: "Do the plan step below. Report `done` when it is complete and its checks pass, or `blocked` with the reason.",
@@ -97,14 +123,26 @@ const BUILTIN_ASK: Record<string, string> = {
 };
 
 /** The prompt for one turn of `step`, by `role`, in the run `record`. */
-export const stepPrompt = (record: RunRecord, step: AgentModeStep, role: AgentRole): string => {
+export const stepPrompt = (
+  record: RunRecord,
+  step: AgentModeStep,
+  role: AgentRole,
+  checkout: RunCheckout | null = null,
+): string => {
   const run = record.run;
   const parts: Array<string> = [];
   if (role.instructions.trim() !== "") parts.push(role.instructions.trim(), "---");
   parts.push(
     `You are the **${role.name}** in the "${run.mode.name}" agent mode. Roles hand work to each other through structured reports.`,
     `## Task\n${run.task}`,
+    checkoutRule(record, checkout),
   );
+  // The lead works in the user's own thread, where a step's reply reads like the outcome.
+  if (stepOf(run.mode, run.mode.start)?.role === role.id) {
+    parts.push(
+      "The user follows the run in this thread. Your reply is one step, not the run's result: end it by saying what happens next (for example, that the plan goes to the next role). The run's result is written here when it ends.",
+    );
+  }
   if (run.plan !== null) {
     const steps = run.plan.steps.map(
       (planStep) => `- [${planStep.status}] ${planStep.id}: ${planStep.title}`,
@@ -162,12 +200,15 @@ const RESULT_ASK = [
   "- a final **Links** section: copy every line under Role threads and Pull requests below as is. They are Markdown links that open in this app, so keep the `[label](...)` form.",
 ].join("\n");
 
-const runFacts = (record: RunRecord, links: RunLinks): string => {
+const runFacts = (record: RunRecord, links: RunLinks, checkout: RunCheckout | null): string => {
   const history = record.run.history.map(
     (entry) =>
       `- ${entry.step} (${entry.by}) -> ${entry.outcome}: ${entry.summary.length > 300 ? `${entry.summary.slice(0, 300)}…` : entry.summary}`,
   );
-  const parts = [`## What happened\n${history.join("\n")}`];
+  const parts = [
+    `## Checkout\nThe run worked in ${where(checkout)}.`,
+    `## What happened\n${history.join("\n")}`,
+  ];
   if (links.threads.length > 0)
     parts.push(`## Role threads\n${links.threads.map((link) => `- ${link}`).join("\n")}`);
   parts.push(
@@ -178,19 +219,27 @@ const runFacts = (record: RunRecord, links: RunLinks): string => {
   return parts.join("\n\n");
 };
 
-export const openPullRequestPrompt = (record: RunRecord, links: RunLinks): string =>
+export const openPullRequestPrompt = (
+  record: RunRecord,
+  links: RunLinks,
+  checkout: RunCheckout | null,
+): string =>
   [
-    `The "${record.run.mode.name}" run is done. Commit all changes in this checkout on a branch for this task, push it, and open a pull request (use the pull request tools you have). In its description: what changed and why, the plan, and what happened below.`,
+    `The "${record.run.mode.name}" run is done, and its changes are uncommitted in ${where(checkout)}. Publish them from there: if it is on the default branch, create a branch for this task in it first. Commit all changes, push, and open a pull request (use the pull request tools you have). In its description: what changed and why, the plan, and what happened below.`,
     `Once the pull request is open: ${RESULT_ASK}`,
-    runFacts(record, links),
+    runFacts(record, links, checkout),
   ].join("\n\n");
 
 /** The last turn of a finished run: the lead tells the user how it went. */
-export const wrapUpPrompt = (record: RunRecord, links: RunLinks): string =>
+export const wrapUpPrompt = (
+  record: RunRecord,
+  links: RunLinks,
+  checkout: RunCheckout | null,
+): string =>
   [
     `The "${record.run.mode.name}" run is finished. Do not change files or redo any work.`,
     RESULT_ASK,
-    runFacts(record, links),
+    runFacts(record, links, checkout),
   ].join("\n\n");
 
 /** Next plan step for a `foreach` step, if any is pending. */

@@ -63,6 +63,7 @@ import {
   openPullRequestPrompt,
   reportAgainPrompt,
   reportSchema,
+  type RunCheckout,
   type RunLinks,
   stepPrompt,
   wrapUpPrompt,
@@ -373,6 +374,21 @@ const make = Effect.gen(function* () {
     return { threadId: launched.threadId as string, turnId: turn.id as string };
   });
 
+  /** The checkout the run's threads share: the lead thread's worktree, or the project's root. */
+  const checkoutOf = Effect.fn("AgentModes.checkoutOf")(function* (record: RunRecord) {
+    const lead = yield* threads
+      .getThreadShell(ThreadId.make(record.run.runId))
+      .pipe(Effect.orElseSucceed(() => null));
+    const project = yield* projects
+      .getById(ProjectId.make(record.run.projectId))
+      .pipe(Effect.orElseSucceed(() => Option.none()));
+    const checkout: RunCheckout = {
+      path: lead?.worktreePath ?? (Option.isSome(project) ? project.value.workspaceRoot : null),
+      branch: lead?.branch ?? null,
+    };
+    return checkout;
+  });
+
   /** Runs one agent step to its report, resuming a turn already under way. */
   const agentStep = Effect.fn("AgentModes.agentStep")(function* (
     start: RunRecord,
@@ -383,7 +399,8 @@ const make = Effect.gen(function* () {
     const schema = reportSchema(step);
     if (record.turn === null) {
       record = yield* save({ ...record, seq: record.seq + 1 });
-      const turn = yield* sendTurn(record, role, stepPrompt(record, step, role), schema, 0);
+      const prompt = stepPrompt(record, step, role, yield* checkoutOf(record));
+      const turn = yield* sendTurn(record, role, prompt, schema, 0);
       record = yield* save({
         ...record,
         turn: { ...turn, attempt: 0 },
@@ -421,14 +438,7 @@ const make = Effect.gen(function* () {
     const command = step.command?.trim() || record.run.plan?.testCommand?.trim() || "";
     if (command === "")
       return { outcome: "pass", summary: "No test command; skipped.", output: null };
-    const lead = yield* threads
-      .getThreadShell(ThreadId.make(record.run.runId))
-      .pipe(Effect.orElseSucceed(() => null));
-    const project = yield* projects
-      .getById(ProjectId.make(record.run.projectId))
-      .pipe(Effect.orElseSucceed(() => Option.none()));
-    const cwd =
-      lead?.worktreePath ?? (Option.isSome(project) ? project.value.workspaceRoot : undefined);
+    const cwd = (yield* checkoutOf(record)).path ?? undefined;
     const windows = (yield* HostProcess.Platform) === "win32";
     const result = yield* processes
       .run({
@@ -488,7 +498,13 @@ const make = Effect.gen(function* () {
     const elsewhere = start.run.history.some((entry) => entry.threadId !== start.run.runId);
     if (lead === undefined || !elsewhere) return;
     const record = yield* save({ ...start, seq: start.seq + 1 });
-    yield* sendTurn(record, lead, wrapUpPrompt(record, yield* runLinks(record)), undefined, 0);
+    yield* sendTurn(
+      record,
+      lead,
+      wrapUpPrompt(record, yield* runLinks(record), yield* checkoutOf(record)),
+      undefined,
+      0,
+    );
   });
 
   /** Follows `outcome` out of `step`; false when the run stops here. */
@@ -566,7 +582,7 @@ const make = Effect.gen(function* () {
           const sent = yield* sendTurn(
             record,
             lead,
-            openPullRequestPrompt(record, yield* runLinks(record)),
+            openPullRequestPrompt(record, yield* runLinks(record), yield* checkoutOf(record)),
             undefined,
             0,
           );

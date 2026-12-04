@@ -60,6 +60,7 @@ Built-in modes and roles added in a newer version don't show up in a settings fi
 
 - The mode's first role, usually the architect, works in your thread, so its plan lands where you can read it.
 - The other roles each get a thread of their own on the same checkout. These threads stay out of the sidebar. They are listed, with the one working now, in the thread details panel on the right, and open from there or from the run panel.
+- All roles work in your thread's checkout, so tests and reviews see the work. They are told not to switch branches, move to another worktree or commit: Team mode commits and opens the pull request at the end, and other modes leave the changes uncommitted for you. To keep a run off your main checkout, start the thread in a new worktree.
 - While the run goes on, your thread shows as **Working** in the sidebar, even when another role is doing the work.
 - Each step ends with a structured report, and what it reports picks the next step. For example, QA reporting `changes` sends the work back to the architect.
 - Runs keep going after OM Code restarts.

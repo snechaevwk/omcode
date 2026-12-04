@@ -226,16 +226,35 @@ describe("run threads", () => {
         ],
       },
     });
-    const prompt = wrapUpPrompt(record, {
-      threads: [
-        "[Team · Implementer](t3-thread://v2/environment/env/om-agent-mode:thread-1:implementer)",
-      ],
-      pullRequests: ["https://github.com/acme/app/pull/7"],
-    });
+    const prompt = wrapUpPrompt(
+      record,
+      {
+        threads: [
+          "[Team · Implementer](t3-thread://v2/environment/env/om-agent-mode:thread-1:implementer)",
+        ],
+        pullRequests: ["https://github.com/acme/app/pull/7"],
+      },
+      { path: "/repo", branch: "main" },
+    );
+    expect(prompt).toContain("The run worked in `/repo` (branch `main`).");
     expect(prompt).toContain("- implement (Implementer) -> done: Added the limiter.");
     expect(prompt).toContain("## Role threads\n- [Team · Implementer]");
     expect(prompt).toContain("## Pull requests\n- https://github.com/acme/app/pull/7");
     expect(prompt).toContain("Do not change files");
+  });
+});
+
+describe("step prompts", () => {
+  it("keeps every role in the run's checkout and tells the lead its reply is not the result", () => {
+    const checkout = { path: "/repo", branch: "main" };
+    const implement = stepPrompt(recordFor(), step("implement"), BUILTIN_ROLES[1]!, checkout);
+    expect(implement).toContain("works in one checkout: `/repo` (branch `main`)");
+    expect(implement).toContain("do not commit or push");
+    expect(implement).toContain("The run commits and opens the pull request at the end.");
+    expect(implement).not.toContain("Your reply is one step");
+    const plan = stepPrompt(recordFor(), step("plan"), BUILTIN_ROLES[0]!);
+    expect(plan).toContain("works in one checkout: this thread's checkout.");
+    expect(plan).toContain("Your reply is one step, not the run's result");
   });
 });
 
