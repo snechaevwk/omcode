@@ -132,6 +132,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.omAgentModesResetBuiltins]: "omAgentModes",
   [WS_METHODS.omAgentModesLaunch]: "omAgentModes",
   [WS_METHODS.omAgentModesSubscribeRun]: "omAgentModes",
+  [WS_METHODS.omAgentModesSubscribeActiveRuns]: "omAgentModes",
   [WS_METHODS.omAgentModesControl]: "omAgentModes",
   [WS_METHODS.omAgentModesRunUsage]: "omAgentModes",
   [WS_METHODS.secretsAnswerRequest]: "secrets",

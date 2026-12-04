@@ -134,6 +134,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.scheduledTasksSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.omAgentModesSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.omAgentModesSubscribeRun]: AuthOrchestrationReadScope,
+  [WS_METHODS.omAgentModesSubscribeActiveRuns]: AuthOrchestrationReadScope,
   [WS_METHODS.omAgentModesRunUsage]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsCounts]: AuthOrchestrationReadScope,

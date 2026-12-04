@@ -14,6 +14,8 @@ import { formatTokens } from "@t3tools/shared/usageFormat";
 import {
   type AgentModeRun,
   type AgentModeRunEntry,
+  type AgentModeStep,
+  agentStepOutcomes,
   type AgentModesRunUsage,
   EMPTY_AGENT_MODE_RUN_COUNTERS,
   type AgentModesControlInput,
@@ -21,7 +23,7 @@ import {
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon, UsersRoundIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -31,6 +33,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { FlowDiagram } from "./FlowDiagram";
+import { RunElapsed } from "./RunElapsed";
 import { agentModes } from "./state";
 
 const STATUS_CLASS: Record<AgentModeRun["status"], string> = {
@@ -137,23 +140,17 @@ function RunPanel({
             {role !== undefined ? ` (${role.name})` : ""}
           </span>
         ) : null}
-        {usage?.total ? (
-          <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-            {formatThreadUsageInline(usage.total)}
-          </span>
-        ) : null}
-        <span
-          className={cn(
-            "shrink-0 text-xs font-medium",
-            !usage?.total && "ml-auto",
-            STATUS_CLASS[run.status],
-          )}
-        >
+        <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+          {usage?.total ? `${formatThreadUsageInline(usage.total)} · ` : null}
+          <RunElapsed environmentId={environmentId} run={run} />
+        </span>
+        <span className={cn("shrink-0 text-xs font-medium", STATUS_CLASS[run.status])}>
           {statusText[run.status]}
         </span>
       </button>
       {expanded ? (
-        <div className="space-y-3 border-t border-border px-3 pt-2 pb-3">
+        // Capped, so a long report scrolls here and the thread above stays in view.
+        <div className="max-h-[45dvh] space-y-3 overflow-y-auto overscroll-contain border-t border-border px-3 pt-2 pb-3">
           <FlowDiagram
             mode={run.mode}
             roles={run.roles}
@@ -168,12 +165,12 @@ function RunPanel({
           {run.detail !== null && run.status !== "running" ? (
             <p className="text-xs text-muted-foreground">{run.detail}</p>
           ) : null}
-          <RunStats run={run} usage={usage} />
+          <RunStats environmentId={environmentId} run={run} usage={usage} />
           {run.plan !== null && run.plan.steps.length > 0 ? (
             <div className="space-y-1">
-              <p className="text-xs font-medium">
+              <SectionTitle>
                 <T>Plan</T>
-              </p>
+              </SectionTitle>
               <ul className="space-y-0.5 text-xs">
                 {run.plan.steps.map((planStep) => (
                   <li key={planStep.id} className="flex gap-2">
@@ -199,17 +196,18 @@ function RunPanel({
           ) : null}
           {run.history.length > 0 ? (
             <div className="space-y-1">
-              <p className="text-xs font-medium">
+              <SectionTitle>
                 <T>Handoffs</T>
                 <span className="ml-2 font-normal text-muted-foreground">
                   <T>Click a step or a row to see what it reported.</T>
                 </span>
-              </p>
-              <ul className="max-h-72 space-y-0.5 overflow-y-auto text-xs">
+              </SectionTitle>
+              <ul className="space-y-0.5 text-xs">
                 {run.history.map((entry, index) => (
                   <HandoffRow
                     key={`${entry.at}:${entry.step}`}
                     entry={entry}
+                    step={run.mode.steps.find((candidate) => candidate.id === entry.step)}
                     open={shown === index}
                     onToggle={() => setShown(shown === index ? null : index)}
                     onOpenThread={
@@ -271,13 +269,29 @@ function RunPanel({
   );
 }
 
+function SectionTitle({ children }: { readonly children: ReactNode }) {
+  return <p className="text-xs font-semibold text-foreground">{children}</p>;
+}
+
+/** Colours an outcome like the plan does: success, sent back, or a decision. */
+function outcomeClass(step: AgentModeStep | undefined, outcome: string): string {
+  if (step === undefined) return "text-muted-foreground";
+  const outcomes = agentStepOutcomes(step);
+  // A pull request step reports how its turn ended.
+  if (outcomes.length === 0) return outcome === "completed" ? "text-success" : "text-destructive";
+  if (outcome === outcomes[0]) return "text-success";
+  return step.report === "triage" ? "text-primary" : "text-destructive";
+}
+
 function HandoffRow({
   entry,
+  step,
   open,
   onToggle,
   onOpenThread,
 }: {
   readonly entry: AgentModeRunEntry;
+  readonly step: AgentModeStep | undefined;
   readonly open: boolean;
   readonly onToggle: () => void;
   readonly onOpenThread: (() => void) | undefined;
@@ -292,7 +306,9 @@ function HandoffRow({
         onClick={onToggle}
       >
         <span className="w-20 shrink-0 truncate font-mono text-muted-foreground">{entry.step}</span>
-        <span className="w-16 shrink-0 font-mono">{entry.outcome}</span>
+        <span className={cn("w-16 shrink-0 font-mono", outcomeClass(step, entry.outcome))}>
+          {entry.outcome}
+        </span>
         <span className={cn("min-w-0 flex-1 text-muted-foreground", !open && "truncate")}>
           {open ? entry.by : entry.summary}
         </span>
@@ -302,7 +318,7 @@ function HandoffRow({
         <div className="space-y-2 px-1 pt-1 pb-2">
           <p className="whitespace-pre-wrap text-foreground">{entry.summary}</p>
           {entry.details === undefined ? null : (
-            <pre className="max-h-60 overflow-auto rounded-sm bg-background p-2 font-mono text-3xs whitespace-pre-wrap text-muted-foreground">
+            <pre className="rounded-sm bg-background p-2 font-mono text-3xs whitespace-pre-wrap text-muted-foreground">
               {entry.details}
             </pre>
           )}
@@ -321,19 +337,13 @@ function HandoffRow({
   );
 }
 
-function formatDuration(ms: number): string {
-  const seconds = Math.max(0, Math.round(ms / 1000));
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return minutes > 0 ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
-}
-
 /** Tokens, time, and how often the run went round again. */
 function RunStats({
+  environmentId,
   run,
   usage,
 }: {
+  readonly environmentId: EnvironmentId;
   readonly run: AgentModeRun;
   readonly usage: AgentModesRunUsage | null;
 }) {
@@ -343,20 +353,20 @@ function RunStats({
   const cycleTotal = cycles.reduce((sum, [, count]) => sum + count, 0);
   const retries = counters.reportRetries + counters.stepRetries;
   const active = run.status === "running" || run.status === "waiting";
-  // An active run's time is as of its last move; it is read again on the next one.
-  const elapsed = Date.parse(run.updatedAt) - Date.parse(run.startedAt);
   const total = usage?.total ?? null;
   const cost = total === null ? null : formatEstimatedCost(total);
   return (
     <div className="space-y-1.5 text-xs">
-      <p className="font-medium">{gt("Stats")}</p>
+      <SectionTitle>{gt("Stats")}</SectionTitle>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
         <Stat label={gt("Tokens")}>
           {total === null
             ? "–"
             : `${formatTokens(threadUsageTotalTokens(total))}${cost === null ? "" : ` ${cost}`}`}
         </Stat>
-        <Stat label={active ? gt("Running for") : gt("Took")}>{formatDuration(elapsed)}</Stat>
+        <Stat label={active ? gt("Running for") : gt("Took")}>
+          <RunElapsed environmentId={environmentId} run={run} />
+        </Stat>
         <Stat label={gt("Steps run")}>{String(run.history.length)}</Stat>
         <Stat label={gt("Cycles")}>{String(cycleTotal)}</Stat>
         <Stat label={gt("Retries")}>{String(retries)}</Stat>
@@ -411,7 +421,7 @@ function RunStats({
   );
 }
 
-function Stat({ label, children }: { readonly label: string; readonly children: string }) {
+function Stat({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-2 sm:block">
       <dt className="text-muted-foreground">{label}</dt>

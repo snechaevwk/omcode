@@ -3,6 +3,8 @@
 // its step count, so a restart waits for the turn it had started instead of asking again.
 import {
   type AgentModeRun,
+  type AgentModesActiveRun,
+  agentModeRoleThreadId,
   type AgentModeStep,
   type AgentModesControlInput,
   AgentModesDocument,
@@ -21,6 +23,7 @@ import {
 } from "@t3tools/contracts";
 import { subagentResultForRun } from "@t3tools/provider-core/server/subagentProjection";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -60,7 +63,9 @@ import {
   openPullRequestPrompt,
   reportAgainPrompt,
   reportSchema,
+  type RunLinks,
   stepPrompt,
+  wrapUpPrompt,
 } from "./prompts.ts";
 
 const DOCUMENT_FILE = "om-agent-modes.json";
@@ -104,6 +109,8 @@ export class AgentModes extends Context.Service<
       launchThread: LaunchThread,
     ) => Effect.Effect<ThreadLaunch.ThreadLaunchResult, AgentModesError>;
     readonly run: (runId: string) => Stream.Stream<AgentModeRun | null>;
+    /** Runs still going, for the sidebar to show on the threads they started in. */
+    readonly activeRuns: Stream.Stream<ReadonlyArray<AgentModesActiveRun>>;
     readonly control: (input: AgentModesControlInput) => Effect.Effect<void, AgentModesError>;
     /** Tokens and estimated cost of every thread the run used, per role and in total. */
     readonly runUsage: (runId: string) => Effect.Effect<AgentModesRunUsage, AgentModesError>;
@@ -326,7 +333,7 @@ const make = Effect.gen(function* () {
       .getThreadShell(ThreadId.make(run.runId))
       .pipe(Effect.mapError(because("Could not read the lead thread")));
     if (lead === null) return yield* fail("The lead thread no longer exists.");
-    const threadId = `om-agent-mode:${run.runId}:${role.id}`;
+    const threadId = agentModeRoleThreadId(run.runId, role.id);
     const launched = yield* launches
       .launch({
         commandId: CommandId.make(id),
@@ -447,6 +454,43 @@ const make = Effect.gen(function* () {
     };
   });
 
+  /** The run's role threads, as links, and the pull requests its threads linked. */
+  const runLinks = Effect.fn("AgentModes.runLinks")(function* (record: RunRecord) {
+    const run = record.run;
+    const others = Object.entries(run.roleThreads).filter(([, threadId]) => threadId !== run.runId);
+    const shells = yield* Effect.forEach(
+      [run.runId, ...others.map(([, threadId]) => threadId)],
+      (id) => threads.getThreadShell(ThreadId.make(id)).pipe(Effect.orElseSucceed(() => null)),
+    );
+    const pullRequests = new Set<string>();
+    for (const shell of shells) {
+      for (const pr of shell?.pullRequests ?? []) pullRequests.add(pr.url);
+      if (shell?.linkedPullRequest) pullRequests.add(shell.linkedPullRequest.url);
+    }
+    const links: RunLinks = {
+      threads: others.map(([roleId, threadId]) =>
+        formatThreadLink(
+          { environmentId, threadId: ThreadId.make(threadId) },
+          `${run.mode.name} · ${roleOf(record, roleId)?.name ?? roleId}`,
+        ),
+      ),
+      pullRequests: [...pullRequests],
+    };
+    return links;
+  });
+
+  /**
+   * Asks the lead to tell the user how the run went, in the thread they started it in. Skipped
+   * when every step ran there already, since its own replies are the result.
+   */
+  const wrapUp = Effect.fn("AgentModes.wrapUp")(function* (start: RunRecord) {
+    const lead = roleOf(start, leadRoleId(start));
+    const elsewhere = start.run.history.some((entry) => entry.threadId !== start.run.runId);
+    if (lead === undefined || !elsewhere) return;
+    const record = yield* save({ ...start, seq: start.seq + 1 });
+    yield* sendTurn(record, lead, wrapUpPrompt(record, yield* runLinks(record)), undefined, 0);
+  });
+
   /** Follows `outcome` out of `step`; false when the run stops here. */
   const advance = Effect.fn("AgentModes.advance")(function* (
     record: RunRecord,
@@ -455,7 +499,7 @@ const make = Effect.gen(function* () {
   ) {
     const next = nextStep(record, step, outcome);
     if (next.type === "end") {
-      yield* save({
+      const done = yield* save({
         ...record,
         run: {
           ...record.run,
@@ -465,6 +509,12 @@ const make = Effect.gen(function* () {
           waiting: null,
         },
       });
+      // The run is done either way; a missing summary only costs the user a look at the panel.
+      yield* wrapUp(done).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("Agent mode run summary was not sent", { error: error.message }),
+        ),
+      );
       return false;
     }
     const moved = move(record, step.id, next.step, next.handoff, isCycle(step, outcome));
@@ -513,7 +563,13 @@ const make = Effect.gen(function* () {
         let turn = record.turn;
         if (turn === null) {
           record = yield* save({ ...record, seq: record.seq + 1 });
-          const sent = yield* sendTurn(record, lead, openPullRequestPrompt(record), undefined, 0);
+          const sent = yield* sendTurn(
+            record,
+            lead,
+            openPullRequestPrompt(record, yield* runLinks(record)),
+            undefined,
+            0,
+          );
           turn = { ...sent, attempt: 0 };
           record = yield* save({ ...record, turn });
         }
@@ -822,6 +878,23 @@ const make = Effect.gen(function* () {
     deleteMode,
     resetBuiltins,
     launch,
+    activeRuns: SubscriptionRef.changes(records).pipe(
+      Stream.map((all) =>
+        [...all.values()].flatMap(({ run }): ReadonlyArray<AgentModesActiveRun> =>
+          run.status === "running" || run.status === "waiting"
+            ? [
+                {
+                  runId: run.runId,
+                  status: run.status,
+                  waiting: run.waiting,
+                  startedAt: run.startedAt,
+                },
+              ]
+            : [],
+        ),
+      ),
+      Stream.changesWith((left, right) => JSON.stringify(left) === JSON.stringify(right)),
+    ),
     run: (runId) =>
       SubscriptionRef.changes(records).pipe(
         Stream.map((all) => all.get(runId)?.run ?? null),

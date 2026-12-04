@@ -1,4 +1,4 @@
-import { validateAgentMode } from "@t3tools/contracts";
+import { agentModeRoleThreadId, agentModeRunIdOf, validateAgentMode } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -11,7 +11,7 @@ import {
   stepOf,
 } from "./flow.ts";
 import { BUILTIN_MODES, BUILTIN_ROLES } from "./presets.ts";
-import { reportDetails, stepPrompt } from "./prompts.ts";
+import { reportDetails, stepPrompt, wrapUpPrompt } from "./prompts.ts";
 import { sumUsage } from "./runUsage.ts";
 
 const team = BUILTIN_MODES.find((mode) => mode.id === "team")!;
@@ -201,6 +201,41 @@ describe("agent mode flow", () => {
     ).toEqual({
       type: "end",
     });
+  });
+});
+
+describe("run threads", () => {
+  it("finds the run from a lead thread or a role thread", () => {
+    expect(agentModeRunIdOf("thread-1")).toBe("thread-1");
+    expect(agentModeRunIdOf(agentModeRoleThreadId("thread-1", "qa"))).toBe("thread-1");
+  });
+
+  it("gives the lead what happened and the links to pass on", () => {
+    const record = recordFor({
+      run: {
+        ...recordFor().run,
+        history: [
+          {
+            step: "implement",
+            by: "Implementer",
+            outcome: "done",
+            summary: "Added the limiter.",
+            threadId: "om-agent-mode:thread-1:implementer",
+            at: "2026-12-03T00:01:00.000Z",
+          },
+        ],
+      },
+    });
+    const prompt = wrapUpPrompt(record, {
+      threads: [
+        "[Team · Implementer](t3-thread://v2/environment/env/om-agent-mode:thread-1:implementer)",
+      ],
+      pullRequests: ["https://github.com/acme/app/pull/7"],
+    });
+    expect(prompt).toContain("- implement (Implementer) -> done: Added the limiter.");
+    expect(prompt).toContain("## Role threads\n- [Team · Implementer]");
+    expect(prompt).toContain("## Pull requests\n- https://github.com/acme/app/pull/7");
+    expect(prompt).toContain("Do not change files");
   });
 });
 

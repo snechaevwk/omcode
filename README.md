@@ -59,11 +59,13 @@ Built-in modes and roles added in a newer version don't show up in a settings fi
 **How a run works:**
 
 - The mode's first role, usually the architect, works in your thread, so its plan lands where you can read it.
-- The other roles each get a thread of their own on the same checkout. These threads stay out of the sidebar and open from the run panel.
+- The other roles each get a thread of their own on the same checkout. These threads stay out of the sidebar. They are listed, with the one working now, in the thread details panel on the right, and open from there or from the run panel.
+- While the run goes on, your thread shows as **Working** in the sidebar, even when another role is doing the work.
 - Each step ends with a structured report, and what it reports picks the next step. For example, QA reporting `changes` sends the work back to the architect.
 - Runs keep going after OM Code restarts.
+- When a run finishes, the lead role writes the result in your thread: what was done, the files changed, test and review results, what is left open, and links to the role threads and any pull request. Modes whose every step ran in your thread, such as Investigate and Plan only, already end with their answer there.
 
-**Follow and steer a run.** A panel above the composer draws the flow live and lists the plan and every handoff. Click a step in the diagram, or a handoff row, to see what that step reported (the plan with its instructions, review issues, the architect's decisions, failing test output), with a link to that role's thread. When a run waits for you, the panel offers:
+**Follow and steer a run.** A panel above the composer shows the run's tokens and time, draws the flow live, and lists the plan and every handoff. Click a step in the diagram, or a handoff row, to see what that step reported (the plan with its instructions, review issues, the architect's decisions, failing test output), with a link to that role's thread. When a run waits for you, the panel offers:
 
 - **Approve**, or **Redo** with a note, after a step that asks for approval.
 - **Continue anyway** when a loop limit stops a run that keeps bouncing between two steps.

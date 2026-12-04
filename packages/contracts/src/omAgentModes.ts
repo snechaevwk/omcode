@@ -280,6 +280,15 @@ export const AgentModesLaunchInput = Schema.Struct({
 export type AgentModesLaunchInput = typeof AgentModesLaunchInput.Type;
 export const AgentModesSubscribeRunInput = Schema.Struct({ runId: Schema.String });
 export const AgentModesRunUpdate = Schema.Struct({ run: Schema.NullOr(AgentModeRun) });
+/** A run still going, as the sidebar shows it on the thread it started in. */
+export const AgentModesActiveRun = Schema.Struct({
+  runId: Schema.String,
+  status: Schema.Literals(["running", "waiting"]),
+  waiting: Schema.NullOr(Schema.Literals(["approval", "limit"])),
+  startedAt: Schema.String,
+});
+export type AgentModesActiveRun = typeof AgentModesActiveRun.Type;
+export const AgentModesActiveRuns = Schema.Struct({ runs: Schema.Array(AgentModesActiveRun) });
 export const AgentModesRunUsageInput = Schema.Struct({ runId: Schema.String });
 /** Tokens and estimated cost of the run's threads, per role and in total. */
 export const AgentModesRunUsage = Schema.Struct({
@@ -305,3 +314,16 @@ export const AgentModesMutationResult = Schema.Struct({});
 
 /** Workflow origin name role threads carry, so they stay out of thread lists. */
 export const OM_AGENT_MODE_ORIGIN = "om-agent-mode";
+
+/** The thread a role works in during a run; the lead role works in the run's own thread. */
+export const agentModeRoleThreadId = (runId: string, roleId: string): string =>
+  `${OM_AGENT_MODE_ORIGIN}:${runId}:${roleId}`;
+
+/** The run a thread belongs to: its own for a lead thread, or the one its role thread names. */
+export const agentModeRunIdOf = (threadId: string): string => {
+  const prefix = `${OM_AGENT_MODE_ORIGIN}:`;
+  const end = threadId.lastIndexOf(":");
+  return threadId.startsWith(prefix) && end > prefix.length
+    ? threadId.slice(prefix.length, end)
+    : threadId;
+};

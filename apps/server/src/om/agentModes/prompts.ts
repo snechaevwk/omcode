@@ -147,15 +147,51 @@ export const stepPrompt = (record: RunRecord, step: AgentModeStep, role: AgentRo
 export const reportAgainPrompt =
   "Your turn ended without an accepted report. Do not redo the work: call `t3_submit_output` now with the report of what you did.";
 
-export const openPullRequestPrompt = (record: RunRecord): string => {
-  const run = record.run;
-  const history = run.history.map((entry) => `- ${entry.step} (${entry.by}) -> ${entry.outcome}`);
-  return [
-    `The "${run.mode.name}" run is done. Commit all changes in this checkout on a branch for this task, push it, and open a pull request (use the pull request tools you have).`,
-    "In its description: what changed and why, the plan, and this history:",
-    history.join("\n"),
-  ].join("\n\n");
+/** Where the run's work can be read: its role threads and any pull requests they linked. */
+export interface RunLinks {
+  readonly threads: ReadonlyArray<string>;
+  readonly pullRequests: ReadonlyArray<string>;
+}
+
+const RESULT_ASK = [
+  "Write the result for the user in this thread. It is the first thing they read about this run, so make it complete:",
+  "- what was done and how it ended, in a few sentences",
+  "- the files changed, from `git status` and `git diff --stat` in this checkout (or that none changed)",
+  "- how it was checked: test results and what the reviews found",
+  "- anything left open: blocked steps, rejected requests, follow-ups",
+  "- a final **Links** section: copy every line under Role threads and Pull requests below as is. They are Markdown links that open in this app, so keep the `[label](...)` form.",
+].join("\n");
+
+const runFacts = (record: RunRecord, links: RunLinks): string => {
+  const history = record.run.history.map(
+    (entry) =>
+      `- ${entry.step} (${entry.by}) -> ${entry.outcome}: ${entry.summary.length > 300 ? `${entry.summary.slice(0, 300)}…` : entry.summary}`,
+  );
+  const parts = [`## What happened\n${history.join("\n")}`];
+  if (links.threads.length > 0)
+    parts.push(`## Role threads\n${links.threads.map((link) => `- ${link}`).join("\n")}`);
+  parts.push(
+    links.pullRequests.length > 0
+      ? `## Pull requests\n${links.pullRequests.map((url) => `- ${url}`).join("\n")}`
+      : "## Pull requests\nNone linked to this run's threads.",
+  );
+  return parts.join("\n\n");
 };
+
+export const openPullRequestPrompt = (record: RunRecord, links: RunLinks): string =>
+  [
+    `The "${record.run.mode.name}" run is done. Commit all changes in this checkout on a branch for this task, push it, and open a pull request (use the pull request tools you have). In its description: what changed and why, the plan, and what happened below.`,
+    `Once the pull request is open: ${RESULT_ASK}`,
+    runFacts(record, links),
+  ].join("\n\n");
+
+/** The last turn of a finished run: the lead tells the user how it went. */
+export const wrapUpPrompt = (record: RunRecord, links: RunLinks): string =>
+  [
+    `The "${record.run.mode.name}" run is finished. Do not change files or redo any work.`,
+    RESULT_ASK,
+    runFacts(record, links),
+  ].join("\n\n");
 
 /** Next plan step for a `foreach` step, if any is pending. */
 export const nextPlanStepId = (record: RunRecord): string | null =>

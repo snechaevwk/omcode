@@ -131,10 +131,17 @@ export function AgentModesSettings() {
           {document.modes.map((mode) => (
             <div key={mode.id} className="rounded-lg border border-border bg-card p-3">
               <div className="mb-2 flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">{mode.name}</p>
+                <button
+                  type="button"
+                  className="group min-w-0 flex-1 cursor-pointer text-left disabled:cursor-default"
+                  disabled={!canEdit}
+                  onClick={() => setEditing({ kind: "mode", mode })}
+                >
+                  <p className="text-sm font-medium group-enabled:group-hover:underline">
+                    {mode.name}
+                  </p>
                   <p className="text-xs text-muted-foreground">{mode.description}</p>
-                </div>
+                </button>
                 <ItemMenu
                   disabled={!canEdit}
                   onEdit={() => setEditing({ kind: "mode", mode })}
@@ -194,10 +201,17 @@ export function AgentModesSettings() {
                   className="size-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: role.color }}
                 />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{role.name}</p>
+                <button
+                  type="button"
+                  className="group min-w-0 flex-1 cursor-pointer text-left disabled:cursor-default"
+                  disabled={!canEdit}
+                  onClick={() => setEditing({ kind: "role", role })}
+                >
+                  <p className="truncate text-sm font-medium group-enabled:group-hover:underline">
+                    {role.name}
+                  </p>
                   <p className="truncate text-xs text-muted-foreground">{role.description}</p>
-                </div>
+                </button>
                 <span className="hidden max-w-48 truncate rounded-sm bg-muted px-1.5 py-0.5 font-mono text-2xs text-muted-foreground sm:inline">
                   {modelLabel(role.model, gt)}
                 </span>

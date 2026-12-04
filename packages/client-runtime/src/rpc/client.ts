@@ -73,6 +73,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.scheduledTasksSubscribe
   | typeof WS_METHODS.omAgentModesSubscribe
   | typeof WS_METHODS.omAgentModesSubscribeRun
+  | typeof WS_METHODS.omAgentModesSubscribeActiveRuns
   | typeof WS_METHODS.workflowsSubscribe
   | typeof WS_METHODS.workflowsCounts
   | typeof WS_METHODS.serverGetStorageCleanupReport

@@ -32,6 +32,10 @@ export function createAgentModesAtoms<R, E>(
       tag: WS_METHODS.omAgentModesSubscribe,
     }),
     run,
+    activeRuns: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:om:agent-mode-active-runs",
+      tag: WS_METHODS.omAgentModesSubscribeActiveRuns,
+    }),
     // Read again whenever the run moves; a step's tokens land when its turn ends.
     runUsage: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:om:agent-mode-run-usage",

@@ -462,6 +462,7 @@ import {
 } from "./scheduledTask.ts";
 import { SecretRequestAnswerInput, SecretRequestError } from "./secretRequest.ts";
 import {
+  AgentModesActiveRuns,
   AgentModesControlInput,
   AgentModesDeleteInput,
   AgentModesDocument,
@@ -689,6 +690,7 @@ export const WS_METHODS = {
   omAgentModesResetBuiltins: "omAgentModes.resetBuiltins",
   omAgentModesLaunch: "omAgentModes.launch",
   omAgentModesSubscribeRun: "omAgentModes.subscribeRun",
+  omAgentModesSubscribeActiveRuns: "omAgentModes.subscribeActiveRuns",
   omAgentModesControl: "omAgentModes.control",
   omAgentModesRunUsage: "omAgentModes.runUsage",
 
@@ -2550,6 +2552,12 @@ const WsOmAgentModesSubscribeRunRpc = Rpc.make(WS_METHODS.omAgentModesSubscribeR
   error: AgentModesRpcError,
   stream: true,
 });
+const WsOmAgentModesSubscribeActiveRunsRpc = Rpc.make(WS_METHODS.omAgentModesSubscribeActiveRuns, {
+  payload: AgentModesSubscribeInput,
+  success: AgentModesActiveRuns,
+  error: AgentModesRpcError,
+  stream: true,
+});
 const WsOmAgentModesRunUsageRpc = Rpc.make(WS_METHODS.omAgentModesRunUsage, {
   payload: AgentModesRunUsageInput,
   success: AgentModesRunUsage,
@@ -2589,6 +2597,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOmAgentModesResetBuiltinsRpc,
   WsOmAgentModesLaunchRpc,
   WsOmAgentModesSubscribeRunRpc,
+  WsOmAgentModesSubscribeActiveRunsRpc,
   WsOmAgentModesControlRpc,
   WsOmAgentModesRunUsageRpc,
   WsIssuesListRpc,
