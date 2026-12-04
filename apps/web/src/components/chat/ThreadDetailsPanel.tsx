@@ -1,3 +1,4 @@
+import { AgentRunThreadsSection } from "~/om/agentModes/AgentRunThreadsSection";
 import type {
   EditorId,
   EnvironmentId,
@@ -326,6 +327,14 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                   showSideChats={visible.sideChats}
                 />
               ) : null}
+
+              {/* OM Code: the threads of the agent mode run this thread is part of. */}
+              {props.draftId ? null : (
+                <AgentRunThreadsSection
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                />
+              )}
 
               {visible.usage ? <ThreadDetailsUsage {...props.usage} /> : null}
 

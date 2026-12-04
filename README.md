@@ -28,8 +28,73 @@ OM Code is a GUI for the coding agents on your machine, with web, desktop, and m
 - **Routines** — prompts that run on a schedule, per project (including **No project**). Click the calendar icon on a project header, choose **Routines…** from its menu, or run **Project routines** from the command palette to create, edit, pause, run, or delete them. The list shows each routine's next run and how its last run went. Each run starts a new thread under **Routines** inside the project; the group opens by itself while a run is still active. Routines are scheduled tasks, so they also appear in **Settings → Scheduled tasks**. They run only while OM Code is running: a daily or weekly run is skipped if the app was closed for more than 10 minutes past its time.
 - **Scheduled tasks shortcut** — a calendar icon next to Usage at the bottom of the sidebar opens **Settings → Scheduled tasks**; hover it to see each task's schedule and next run.
 - **Token usage and cost** — per-thread token usage and estimated cost.
+- **Agent modes and agent roles** — start a thread as a small team of agents instead of one: an architect plans, an implementer works through the plan, tests run, and QA and security review the result. Roles and modes are your own to define in **Settings → Agent modes**. See [Agent modes](#agent-modes) below.
+- **Chat column beside the thread details panel** — on wide windows the chat is centered in the space left of the floating thread details panel, instead of on the whole window.
 
 Everything else follows upstream.
+
+## Agent modes
+
+An agent mode is a team of **agent roles** and a flow between them. Pick one when you start a thread, and OM Code passes the work from role to role until the flow ends.
+
+![Choosing an agent mode for a new thread](./fork/screenshots/agent-modes-picker.png)
+
+**Start a mode.** In a new thread, choose a mode under the headline (**Solo agent** is the usual single agent). The chips next to it show the team. Send your task as usual.
+
+**Built-in modes:**
+
+| Mode            | Flow                                                                                                                                                                                                     |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Team**        | Architect plans → implementer does each plan step → tests → QA → security review → pull request (asks you first). Failed tests and review requests go back to the architect, who decides what to act on. |
+| **Quick**       | Architect plans → implementer → tests. For small changes.                                                                                                                                                |
+| **Bugfix**      | Architect finds the root cause and plans a failing test first (waits for your approval) → implementer → tests → QA.                                                                                      |
+| **Investigate** | The investigator answers a question about the code or finds the cause of a problem, with evidence. Changes nothing.                                                                                      |
+| **Plan only**   | Architect plans and waits for your approval. Nothing is implemented.                                                                                                                                     |
+| **Review**      | QA → security review the uncommitted changes, or a branch the task names → the architect sorts their findings into a fix plan. Changes nothing.                                                          |
+
+**Built-in roles:** Architect, Implementer, QA, Security reviewer, and Investigator.
+
+Built-in modes and roles added in a newer version don't show up in a settings file you already have. Click **Restore built-ins** in **Settings → Agent modes** to add them; it also resets any built-in you changed.
+
+**How a run works:**
+
+- The mode's first role, usually the architect, works in your thread, so its plan lands where you can read it.
+- The other roles each get a thread of their own on the same checkout. These threads stay out of the sidebar. They are listed, with the one working now, in the thread details panel on the right, and open from there or from the run panel.
+- All roles work in your thread's checkout, so tests and reviews see the work. They are told not to switch branches, move to another worktree or commit: Team mode commits and opens the pull request at the end, and other modes leave the changes uncommitted for you. To keep a run off your main checkout, start the thread in a new worktree.
+- While the run goes on, your thread shows as **Working** in the sidebar, even when another role is doing the work.
+- Each step ends with a structured report, and what it reports picks the next step. For example, QA reporting `changes` sends the work back to the architect.
+- Runs keep going after OM Code restarts.
+- When a run finishes, the lead role writes the result in your thread: what was done, the files changed, test and review results, what is left open, and links to the role threads and any pull request. Modes whose every step ran in your thread, such as Investigate and Plan only, already end with their answer there.
+
+**Follow and steer a run.** A panel above the composer shows the run's tokens and time, draws the flow live, and lists the plan and every handoff. Click a step in the diagram, or a handoff row, to see what that step reported (the plan with its instructions, review issues, the architect's decisions, failing test output), with a link to that role's thread. When a run waits for you, the panel offers:
+
+- **Approve**, or **Redo** with a note, after a step that asks for approval.
+- **Continue anyway** when a loop limit stops a run that keeps bouncing between two steps.
+- **Retry step** after a failure.
+- **Abort** at any time.
+
+**Run stats.** The panel header shows the run's tokens and estimated cost. The panel itself has a **Stats** block:
+
+- tokens in and out, and the estimated cost, added up over every thread the run used, and split per role
+- how long the run took, and how many steps ran
+- **cycles**: how often work was sent back (failed tests, requested changes, a blocked step), and along which route, for example `tests → review ×1`
+- **retries**: a role asked again for its report, or a failed step tried again
+- **redos**, and **limit overrides** (Continue anyway)
+
+![A run waiting for approval after the architect's plan](./fork/screenshots/agent-modes-approval.png)
+
+![A finished run with one step's report opened](./fork/screenshots/agent-modes-step-output.png)
+
+![Run stats: tokens per role, cycles and retries](./fork/screenshots/agent-modes-stats.png)
+
+**Manage roles and modes** in **Settings → Agent modes**:
+
+- **Roles** — name, colour, instructions (added to every step the role does), model and effort (or the model picked for the thread), and permissions. One role can be used by any number of modes. A role that a mode uses can't be deleted.
+- **Modes** — each mode is shown as its flow. The editor has a live diagram and a card per step. On each card, pick the role (or a built-in action: **Run tests**, **Open pull request**) and what the step reports. Then choose where each outcome goes and how many times a loop may repeat. You can make a step repeat for each plan step or wait for your approval. **Restore built-ins** brings back the original modes and roles.
+
+![Settings → Agent modes](./fork/screenshots/agent-modes-settings.png)
+
+Roles can't be technically blocked from editing files. A read-only role (architect, QA, security) is asked not to in its instructions. Agent modes run on web and desktop; the mobile app doesn't have them yet.
 
 ## Running from source
 
