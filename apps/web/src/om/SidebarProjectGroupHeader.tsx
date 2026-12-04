@@ -122,7 +122,7 @@ export const SidebarProjectGroupHeader = memo(function SidebarProjectGroupHeader
                 render={
                   <button
                     type="button"
-                    aria-label={gt("New thread in {project}", { project: props.label })}
+                    aria-label={gt`New thread in ${{ project: props.label }}`}
                     onClick={() => onNewThread(groupKey)}
                     className={actionClassName}
                   />
@@ -139,7 +139,7 @@ export const SidebarProjectGroupHeader = memo(function SidebarProjectGroupHeader
                 render={
                   <button
                     type="button"
-                    aria-label={gt("Routines in {project}", { project: props.label })}
+                    aria-label={gt`Routines in ${{ project: props.label }}`}
                     aria-haspopup="dialog"
                     onClick={() => onOpenRoutines(groupKey)}
                     className={actionClassName}
@@ -157,7 +157,7 @@ export const SidebarProjectGroupHeader = memo(function SidebarProjectGroupHeader
                 render={
                   <button
                     type="button"
-                    aria-label={gt("Project actions for {project}", { project: props.label })}
+                    aria-label={gt`Project actions for ${{ project: props.label }}`}
                     aria-haspopup="menu"
                     onClick={(event) => {
                       const rect = event.currentTarget.getBoundingClientRect();
@@ -192,7 +192,7 @@ function ProjectRenameField(props: { label: string; onEnd: (title: string | null
   return (
     <input
       autoFocus
-      aria-label={gt("Project name")}
+      aria-label={gt`Project name`}
       defaultValue={props.label}
       onFocus={(event) => event.currentTarget.select()}
       onBlur={(event) => end(event.currentTarget.value)}
@@ -262,10 +262,7 @@ export const SidebarProjectRoutinesToggle = memo(function SidebarProjectRoutines
         </span>
         <span
           className="shrink-0 font-mono tabular-nums"
-          aria-label={gt("{activeCount} active of {totalCount} runs", {
-            activeCount: props.activeCount,
-            totalCount: props.totalCount,
-          })}
+          aria-label={gt`${{ activeCount: props.activeCount }} active of ${{ totalCount: props.totalCount }} runs`}
         >
           {props.activeCount > 0 ? (
             <>
@@ -281,7 +278,7 @@ export const SidebarProjectRoutinesToggle = memo(function SidebarProjectRoutines
           render={
             <button
               type="button"
-              aria-label={gt("Manage routines")}
+              aria-label={gt`Manage routines`}
               aria-haspopup="dialog"
               onClick={() => onManage(groupKey)}
               className="pointer-events-none absolute top-1/2 right-0.5 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-icon-muted opacity-0 outline-hidden hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring group-hover/routines:pointer-events-auto group-hover/routines:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100"
@@ -303,7 +300,7 @@ export function SidebarGroupingToggle() {
   const gt = useGT();
   const groupByProject = useSidebarGroupingStore((state) => state.groupByProject);
   const setGroupByProject = useSidebarGroupingStore((state) => state.setGroupByProject);
-  const label = groupByProject ? gt("Ungroup threads") : gt("Group threads by project");
+  const label = groupByProject ? gt`Ungroup threads` : gt`Group threads by project`;
   return (
     <SidebarHeaderIconButton
       label={label}

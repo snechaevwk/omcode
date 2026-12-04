@@ -308,9 +308,7 @@ function RoutineRow({
     if (busy || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
     if (action === "delete") {
       const confirmed = await requestConfirmDialog(
-        gt('Delete routine "{title}"?\nIt stops running. Threads it already started stay.', {
-          title: task.title,
-        }),
+        gt`Delete routine "${{ title: task.title }}"?\nIt stops running. Threads it already started stay.`,
         { variant: "destructive" },
       );
       if (confirmed !== true) return;
@@ -327,7 +325,7 @@ function RoutineRow({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not update routine"),
+          title: gt`Could not update routine`,
           description: String(squashAtomCommandFailure(result)),
         }),
       );
@@ -366,7 +364,7 @@ function RoutineRow({
                 });
               }}
             >
-              {task.threadId === null ? gt("Last run") : gt("Runs in")}{" "}
+              {task.threadId === null ? gt`Last run` : gt`Runs in`}{" "}
               {task.threadId === null ? (
                 <ScheduledRelativeLabel value={latestRun.createdAt} />
               ) : (
@@ -397,9 +395,7 @@ function RoutineRow({
         checked={task.enabled}
         disabled={busy || !canOperate}
         aria-label={
-          task.enabled
-            ? gt("Pause {title}", { title: task.title })
-            : gt("Resume {title}", { title: task.title })
+          task.enabled ? gt`Pause ${{ title: task.title }}` : gt`Resume ${{ title: task.title }}`
         }
         onCheckedChange={() => void act("toggle")}
       />
@@ -410,7 +406,7 @@ function RoutineRow({
               size="icon-sm"
               variant="ghost"
               disabled={busy || !canOperate}
-              aria-label={gt("Actions for {title}", { title: task.title })}
+              aria-label={gt`Actions for ${{ title: task.title }}`}
             />
           }
         >

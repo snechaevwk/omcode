@@ -42,9 +42,7 @@ export function CompactBrandTitle(
         props.fit && showStage ? (event) => setFullWidth(event.nativeEvent.layout.width) : undefined
       }
       aria-level={1}
-      accessibilityLabel={
-        props.accessibilityLabel ?? gt("{appName}, Threads", { appName: "OM Code" })
-      }
+      accessibilityLabel={props.accessibilityLabel ?? gt`${{ appName: "OM Code" }}, Threads`}
       accessible
       role="heading"
       className="flex-row items-center gap-1.5"

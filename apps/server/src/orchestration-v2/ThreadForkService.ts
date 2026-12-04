@@ -99,11 +99,12 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
           cause: forkableSourceRunStatusError(sourceRun),
         });
       }
-      // A fork belongs to the user, not the source's delegation, routine, or workflow.
+      // A fork belongs to the user, not the source's delegation, routine, workflow, or move.
       const {
         delegatedFrom: _delegatedFrom,
         scheduledTaskId: _scheduledTaskId,
         workflowRun: _workflowRun,
+        handoff: _handoff,
         ...inherited
       } = input.sourceProjection.thread;
       const targetThread: OrchestrationV2AppThread = {
