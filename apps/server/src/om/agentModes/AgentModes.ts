@@ -544,7 +544,7 @@ const make = Effect.gen(function* () {
         return;
       }
 
-      let report: typeof AgentReport.Type;
+      let report: AgentReport;
       let by: string;
       let threadId: string | null = null;
       if (step.kind === "action") {

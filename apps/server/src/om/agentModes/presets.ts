@@ -64,6 +64,21 @@ const security: AgentRole = {
   runtimeMode: null,
 };
 
+const investigator: AgentRole = {
+  id: "investigator",
+  name: "Investigator",
+  description: "Answers questions about the code and finds what causes a problem.",
+  color: "#3b82c4",
+  instructions: [
+    "You investigate questions about this repository for a small software team. Do not modify",
+    "files. Read the code, run read-only commands, and reproduce the problem when that helps.",
+    "Back every finding with evidence: file:line references, command output, and what you ruled",
+    "out. Say plainly what you are unsure of.",
+  ].join(" "),
+  model: null,
+  runtimeMode: null,
+};
+
 const reviewLoop = (from: ReadonlyArray<string>): Record<string, number> =>
   Object.fromEntries(from.map((step) => [`${step}->review`, 3]));
 
@@ -194,8 +209,102 @@ const bugfix: AgentMode = {
   limits: { maxEdges: reviewLoop(["tests", "qa", "implement"]), maxHandoffs: 30 },
 };
 
-export const BUILTIN_ROLES: ReadonlyArray<AgentRole> = [architect, implementer, qa, security];
-export const BUILTIN_MODES: ReadonlyArray<AgentMode> = [team, quick, bugfix];
+const investigate: AgentMode = {
+  id: "investigate",
+  name: "Investigate",
+  description:
+    "The investigator answers a question about the code or finds the cause of a problem, without changing anything.",
+  start: "investigate",
+  steps: [
+    {
+      id: "investigate",
+      kind: "agent",
+      role: "investigator",
+      report: "custom",
+      outcomes: ["answered", "unclear"],
+      prompt:
+        "Investigate the task. Write your full findings in your reply, then report `answered`, or `unclear` with what is still unknown and what would settle it.",
+      routes: { answered: "end", unclear: "end" },
+    },
+  ],
+  limits: { maxEdges: {}, maxHandoffs: 5 },
+};
+
+const planOnly: AgentMode = {
+  id: "plan-only",
+  name: "Plan only",
+  description:
+    "The architect writes a plan and waits for your approval. Nothing is implemented, so you can review the plan first.",
+  start: "plan",
+  steps: [
+    {
+      id: "plan",
+      kind: "agent",
+      role: "architect",
+      report: "plan",
+      approve: true,
+      prompt:
+        "This run only plans: the plan is carried out later, maybe by someone else, so make each step self-contained.",
+      routes: { planned: "end" },
+    },
+  ],
+  limits: { maxEdges: {}, maxHandoffs: 5 },
+};
+
+const reviewPrompt =
+  "Review what the task names: the uncommitted changes, or the branch or commits it points to.";
+
+const review: AgentMode = {
+  id: "review",
+  name: "Review",
+  description:
+    "QA and security review existing changes, and the architect sorts their findings into a fix plan. Nothing is changed.",
+  start: "qa",
+  steps: [
+    {
+      id: "qa",
+      kind: "agent",
+      role: "qa",
+      report: "verdict",
+      prompt: reviewPrompt,
+      routes: { pass: "security", changes: "security" },
+    },
+    {
+      id: "security",
+      kind: "agent",
+      role: "security",
+      report: "verdict",
+      prompt: reviewPrompt,
+      routes: { pass: "sort", changes: "sort" },
+    },
+    {
+      id: "sort",
+      kind: "agent",
+      role: "architect",
+      report: "triage",
+      prompt:
+        "Nobody changes code in this run. Put the fixes for the requests you accept in new plan steps, most important first, so they can be done later. With no requests, report `proceed`.",
+      routes: { revise: "end", proceed: "end" },
+    },
+  ],
+  limits: { maxEdges: {}, maxHandoffs: 10 },
+};
+
+export const BUILTIN_ROLES: ReadonlyArray<AgentRole> = [
+  architect,
+  implementer,
+  qa,
+  security,
+  investigator,
+];
+export const BUILTIN_MODES: ReadonlyArray<AgentMode> = [
+  team,
+  quick,
+  bugfix,
+  investigate,
+  planOnly,
+  review,
+];
 
 export const defaultDocument = (): AgentModesDocument => ({
   version: 1,

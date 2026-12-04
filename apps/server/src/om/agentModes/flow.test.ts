@@ -1,5 +1,5 @@
 import { validateAgentMode } from "@t3tools/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   applyReport,
@@ -156,6 +156,38 @@ describe("agent mode flow", () => {
     }
     expect(move(record, "qa", "review", true).limit).toBe("qa->review happened 4 times (limit 3).");
     expect(record.cameFrom).toBe("qa");
+  });
+
+  it("hands every review's requests to the sort in a review run, and changes nothing", () => {
+    const review = BUILTIN_MODES.find((mode) => mode.id === "review")!;
+    const at = (id: string) => stepOf(review, id)!;
+    let record = recordFor({ run: { ...recordFor().run, mode: review, current: "qa" } });
+    record = applyReport(record, at("qa"), {
+      outcome: "changes",
+      summary: "One bug.",
+      issues: [{ title: "Off by one", detail: "Skips the last item.", location: "list.ts:9" }],
+    });
+    expect(isCycle(at("qa"), "changes")).toBe(false);
+    expect(nextStep(record, at("qa"), "changes")).toEqual({
+      type: "step",
+      step: "security",
+      handoff: true,
+    });
+    record = applyReport(record, at("security"), {
+      outcome: "changes",
+      summary: "One finding.",
+      issues: [{ title: "Token logged", detail: "Leaks the token.", severity: "high" }],
+    });
+    const prompt = stepPrompt(record, at("sort"), BUILTIN_ROLES[0]!);
+    expect(prompt).toContain("From qa:\n- Off by one at list.ts:9: Skips the last item.");
+    expect(prompt).toContain("From security:\n- Token logged (high): Leaks the token.");
+    record = applyReport(record, at("sort"), {
+      outcome: "revise",
+      summary: "Fix both.",
+      newSteps: [{ id: "s1", title: "Fix the loop", instructions: "Use <=." }],
+    });
+    expect(record.run.plan).toBeNull();
+    expect(nextStep(record, at("sort"), "revise")).toEqual({ type: "end" });
   });
 
   it("ends the run on `end` routes", () => {

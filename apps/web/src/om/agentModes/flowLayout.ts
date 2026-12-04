@@ -122,6 +122,8 @@ export function layoutFlow(mode: AgentMode, size: FlowSize = "regular"): FlowLay
       const source = byId.get(step.id);
       const target = byId.get(to);
       if (source === undefined || target === undefined || source === target) continue;
+      // An outcome that goes where an earlier one goes adds nothing to the picture.
+      if (edges.some((edge) => edge.from === step.id && edge.to === to)) continue;
       edges.push({
         from: step.id,
         to,

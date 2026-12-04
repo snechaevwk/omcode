@@ -137,12 +137,14 @@ export const applyReport = (
   }
   const success = agentStepOutcomes(step)[0];
   if (report.outcome !== success && (report.issues ?? []).length > 0) {
-    requests = (report.issues ?? [])
-      .map(
-        (issue) =>
-          `- ${issue.title}${issue.severity ? ` (${issue.severity})` : ""}${issue.location ? ` at ${issue.location}` : ""}: ${issue.detail}`,
-      )
-      .join("\n");
+    const issues = (report.issues ?? []).map(
+      (issue) =>
+        `- ${issue.title}${issue.severity ? ` (${issue.severity})` : ""}${issue.location ? ` at ${issue.location}` : ""}: ${issue.detail}`,
+    );
+    // Reviews that run one after another before a triage all reach it.
+    requests = [requests, [`From ${step.id}:`, ...issues].join("\n")]
+      .filter((part) => part !== null)
+      .join("\n\n");
   } else if (step.report === "triage") {
     requests = null;
   }
@@ -184,10 +186,17 @@ export const bumpCounter = (
 
 /**
  * Whether following `outcome` out of `step` sends work back: failed tests, requested changes,
- * a blocked step. A triage's outcomes are decisions, not failures, so they never count.
+ * a blocked step. A triage's outcomes are decisions, not failures, so they never count, and
+ * neither does an outcome that goes where success goes.
  */
-export const isCycle = (step: AgentModeStep, outcome: string): boolean =>
-  step.report !== "triage" && outcome !== agentStepOutcomes(step)[0];
+export const isCycle = (step: AgentModeStep, outcome: string): boolean => {
+  const success = agentStepOutcomes(step)[0];
+  return (
+    step.report !== "triage" &&
+    outcome !== success &&
+    (success === undefined || step.routes[outcome] !== step.routes[success])
+  );
+};
 
 /** The record after moving from `from` to `to`, and the limit that move broke, if any. */
 export const move = (
