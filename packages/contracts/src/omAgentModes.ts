@@ -181,8 +181,17 @@ export const AgentPlanStep = Schema.Struct({
   title: Schema.String,
   instructions: Schema.String,
   status: Schema.Literals(["pending", "done", "blocked"]),
+  /** The path of the plan checkout this step changes. */
+  checkout: Schema.optional(Schema.String),
 });
 export type AgentPlanStep = typeof AgentPlanStep.Type;
+
+/** A checkout the plan set up in another repository, which the run then works in. */
+export const AgentPlanCheckout = Schema.Struct({
+  path: Schema.String,
+  testCommand: Schema.NullOr(Schema.String),
+});
+export type AgentPlanCheckout = typeof AgentPlanCheckout.Type;
 
 export const AgentModeRunEntry = Schema.Struct({
   step: Schema.String,
@@ -243,7 +252,7 @@ export const AgentModeRun = Schema.Struct({
   detail: Schema.NullOr(Schema.String),
   /**
    * What waits on the user, when `status` is `waiting`. `blocker`: a role reported something no
-   * role in the run can get past, such as work outside the run's checkout.
+   * role in the run can get past, such as a repository nobody has access to.
    */
   waiting: Schema.NullOr(Schema.Literals(["approval", "limit", "blocker"])),
   current: Schema.NullOr(Schema.String),
@@ -252,6 +261,8 @@ export const AgentModeRun = Schema.Struct({
       summary: Schema.String,
       testCommand: Schema.NullOr(Schema.String),
       steps: Schema.Array(AgentPlanStep),
+      /** Where the changes go instead of the thread's checkout, when the plan names any. */
+      checkouts: Schema.optional(Schema.Array(AgentPlanCheckout)),
     }),
   ),
   history: Schema.Array(AgentModeRunEntry),

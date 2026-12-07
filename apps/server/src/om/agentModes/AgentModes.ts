@@ -65,6 +65,7 @@ import {
   reportSchema,
   type RunCheckout,
   type RunLinks,
+  workCheckouts,
   stepPrompt,
   wrapUpPrompt,
 } from "./prompts.ts";
@@ -431,36 +432,61 @@ const make = Effect.gen(function* () {
     }
   });
 
+  /** Runs each work checkout's tests there; the step fails when any of them fails. */
   const runTests = Effect.fn("AgentModes.runTests")(function* (
     record: RunRecord,
     step: AgentModeStep,
   ) {
-    const command = step.command?.trim() || record.run.plan?.testCommand?.trim() || "";
-    if (command === "")
+    const thread = yield* checkoutOf(record);
+    const runs = workCheckouts(record, thread)
+      .map((checkout) => ({
+        cwd: checkout.path ?? undefined,
+        command: step.command?.trim() || checkout.testCommand?.trim() || "",
+      }))
+      .filter((entry) => entry.command !== "");
+    if (runs.length === 0)
       return { outcome: "pass", summary: "No test command; skipped.", output: null };
-    const cwd = (yield* checkoutOf(record)).path ?? undefined;
     const windows = (yield* HostProcess.Platform) === "win32";
-    const result = yield* processes
-      .run({
-        command: windows ? "cmd" : "sh",
-        args: windows ? ["/c", command] : ["-c", command],
-        cwd,
-        timeout: TEST_TIMEOUT,
-        timeoutBehavior: "timedOutResult",
-        outputMode: "truncate",
-        env: { ...(yield* HostProcess.Environment), CI: "1" },
-      })
-      .pipe(Effect.mapError(because(`Could not run \`${command}\``)));
-    const output = `${result.stdout}\n${result.stderr}`.trim().slice(-TEST_OUTPUT_TAIL);
-    const passed = !result.timedOut && result.code === 0;
+    const environment = yield* HostProcess.Environment;
+    const results = yield* Effect.forEach(runs, ({ command, cwd }) =>
+      processes
+        .run({
+          command: windows ? "cmd" : "sh",
+          args: windows ? ["/c", command] : ["-c", command],
+          cwd,
+          timeout: TEST_TIMEOUT,
+          timeoutBehavior: "timedOutResult",
+          outputMode: "truncate",
+          env: { ...environment, CI: "1" },
+        })
+        .pipe(
+          Effect.mapError(because(`Could not run \`${command}\``)),
+          Effect.map((result) => {
+            const at = runs.length > 1 && cwd !== undefined ? ` in \`${cwd}\`` : "";
+            const passed = !result.timedOut && result.code === 0;
+            return {
+              passed,
+              summary: passed
+                ? `\`${command}\`${at} passed.`
+                : result.timedOut
+                  ? `\`${command}\`${at} did not finish within ${TEST_TIMEOUT}.`
+                  : `\`${command}\`${at} failed with exit code ${String(result.code)}.`,
+              output: `${result.stdout}\n${result.stderr}`.trim(),
+            };
+          }),
+        ),
+    );
+    const failed = results.filter((result) => !result.passed);
     return {
-      outcome: passed ? "pass" : "fail",
-      summary: passed
-        ? `\`${command}\` passed.`
-        : result.timedOut
-          ? `\`${command}\` did not finish within ${TEST_TIMEOUT}.`
-          : `\`${command}\` failed with exit code ${String(result.code)}.`,
-      output: passed ? null : output,
+      outcome: failed.length === 0 ? "pass" : "fail",
+      summary: results.map((result) => result.summary).join(" "),
+      output:
+        failed.length === 0
+          ? null
+          : failed
+              .map((result) => `${result.summary}\n${result.output}`)
+              .join("\n\n")
+              .slice(-TEST_OUTPUT_TAIL),
     };
   });
 

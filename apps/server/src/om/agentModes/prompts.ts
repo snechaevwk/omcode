@@ -1,6 +1,11 @@
 // What each step's role is told, and the JSON Schema its report must fit. Roles see each other's
 // reports, not each other's transcripts, so every prompt carries the run's shared context.
-import { type AgentModeStep, type AgentRole, agentStepOutcomes } from "@t3tools/contracts";
+import {
+  type AgentModeStep,
+  type AgentPlanStep,
+  type AgentRole,
+  agentStepOutcomes,
+} from "@t3tools/contracts";
 import type * as Schema from "effect/Schema";
 
 import { type AgentReport, pendingPlanStep, type RunRecord, stepOf } from "./flow.ts";
@@ -16,6 +21,28 @@ const planStepSchema = {
     instructions: {
       type: "string",
       description: "What to change and how, with the files and the checks that prove it is done.",
+    },
+    checkout: {
+      type: "string",
+      description:
+        "The path of the plan checkout this step changes. Leave it out when the plan has none or one.",
+    },
+  },
+} as const;
+
+const checkoutsSchema = {
+  type: "array",
+  description:
+    "Only when the changes belong in other repositories than this thread's checkout: the checkout you prepared in each, the way your own rules say (such as a new worktree or workspace on a task branch). The whole run then works in these instead of this thread's checkout.",
+  items: {
+    type: "object",
+    required: ["path"],
+    properties: {
+      path: { type: "string", description: "Absolute path of the checkout." },
+      testCommand: {
+        type: "string",
+        description: "Command that runs the relevant tests there, if the repository has them.",
+      },
     },
   },
 } as const;
@@ -56,8 +83,10 @@ export const reportSchema = (step: AgentModeStep): JsonSchema => {
         steps: { type: "array", items: planStepSchema },
         testCommand: {
           type: "string",
-          description: "Command that runs the relevant tests, if the project has them.",
+          description:
+            "Command that runs the relevant tests in this thread's checkout, if the project has them.",
         },
+        checkouts: checkoutsSchema,
       });
     case "verdict":
       return report([], { issues: issuesSchema });
@@ -83,38 +112,99 @@ export const reportSchema = (step: AgentModeStep): JsonSchema => {
   }
 };
 
-/** The checkout the run's threads share; unknown while a new worktree is still being made. */
+/** The lead thread's checkout; unknown while a new worktree is still being made. */
 export interface RunCheckout {
   readonly path: string | null;
   readonly branch: string | null;
 }
+
+/** A checkout the run makes its changes in, and the tests that check them there. */
+export interface WorkCheckout extends RunCheckout {
+  readonly testCommand: string | null;
+}
+
+/** The plan's checkouts when it named any, otherwise the lead thread's own. */
+export const workCheckouts = (
+  record: RunRecord,
+  thread: RunCheckout | null,
+): ReadonlyArray<WorkCheckout> => {
+  const plan = record.run.plan;
+  if (plan?.checkouts !== undefined && plan.checkouts.length > 0) {
+    return plan.checkouts.map((checkout) => ({ ...checkout, branch: null }));
+  }
+  return [
+    {
+      path: thread?.path ?? null,
+      branch: thread?.branch ?? null,
+      testCommand: plan?.testCommand ?? null,
+    },
+  ];
+};
 
 const where = (checkout: RunCheckout | null): string =>
   checkout?.path
     ? `\`${checkout.path}\`${checkout.branch ? ` (branch \`${checkout.branch}\`)` : ""}`
     : "this thread's checkout";
 
+const checkoutList = (checkouts: ReadonlyArray<WorkCheckout>): string =>
+  checkouts
+    .map(
+      (checkout) =>
+        `- ${where(checkout)}${checkout.testCommand ? `, tests: \`${checkout.testCommand}\`` : ""}`,
+    )
+    .join("\n");
+
+/** Where a plan step's changes go: the checkout it names, or the run's first. */
+const planStepCheckout = (
+  planStep: AgentPlanStep,
+  checkouts: ReadonlyArray<WorkCheckout>,
+): WorkCheckout | undefined =>
+  checkouts.find((checkout) => checkout.path === planStep.checkout) ?? checkouts[0];
+
 /**
- * Roles must not leave the shared checkout: the next role reviews it and the test step runs in
- * it. Agents with their own branch or workspace habits otherwise commit elsewhere.
+ * Every role changes only the run's checkouts: the next role reviews them and the test step runs
+ * in them. Agents with their own branch or workspace habits otherwise work somewhere else.
  */
-const checkoutRule = (record: RunRecord, checkout: RunCheckout | null): string => {
-  const opensPullRequest = record.run.mode.steps.some((step) => step.action === "open_pr");
-  return [
-    `## Checkout\nEvery role in this run works in one checkout: ${where(checkout)}. The other roles review it and the run's tests run in it, so work only there.`,
-    "Do not create or move to another worktree, workspace or clone, do not switch branches, and do not commit or push.",
-    "If the task needs changes outside this checkout, do not plan or work around it: report it as your `blocker`, and the run stops for the user.",
-    opensPullRequest
-      ? "The run commits and opens the pull request at the end."
+const checkoutRule = (
+  record: RunRecord,
+  step: AgentModeStep,
+  thread: RunCheckout | null,
+): string => {
+  const plan = record.run.plan;
+  const named = plan?.checkouts !== undefined && plan.checkouts.length > 0;
+  const lines = named
+    ? [
+        `## Checkouts\nThe plan set up the checkouts this run changes:\n${checkoutList(workCheckouts(record, thread))}`,
+        "The other roles review them and the run's tests run in them. Read anything you need, but change files only there.",
+      ]
+    : [
+        `## Checkout\nThe run's checkout is ${where(thread)}, unless the plan sets up others in other repositories. Read anything you need, other repositories included, but change files only in the run's checkouts: the other roles review them and the run's tests run in them.`,
+      ];
+  lines.push(
+    "Do not create or move to other worktrees, workspaces or clones, do not switch branches, and do not commit or push.",
+  );
+  if (!named && step.report === "plan") {
+    lines.push(
+      "If the changes belong in other repositories, find them, prepare a checkout in each the way your own rules say, and list them in your plan's `checkouts`; preparing them is the one change you make. Name each step's `checkout` when there are several.",
+    );
+  } else if (!named) {
+    lines.push(
+      "If the changes belong in another repository, name it and where in your report, so the plan can set up a checkout there.",
+    );
+  }
+  lines.push(
+    record.run.mode.steps.some((candidate) => candidate.action === "open_pr")
+      ? "The run commits and opens the pull requests at the end."
       : "The changes stay uncommitted for the user to review.",
-  ].join(" ");
+  );
+  return lines.join(" ");
 };
 
 const BUILTIN_ASK: Record<string, string> = {
   plan: "Write the implementation plan for the task. Each step must be small and independently verifiable.",
   work: "Do the plan step below. Report `done` when it is complete and its checks pass, or `blocked` with the reason.",
   verdict:
-    "Review the current uncommitted changes. Report `pass`, or `changes` with concrete issues and evidence.",
+    "Review the current uncommitted changes in the run's checkouts. Report `pass`, or `changes` with concrete issues and evidence.",
   triage:
     "Decide on the requests below. Accept or reject each with a reason. If you accept any, report `revise` with new plan steps that address them; otherwise report `proceed`.",
 };
@@ -124,7 +214,7 @@ export const stepPrompt = (
   record: RunRecord,
   step: AgentModeStep,
   role: AgentRole,
-  checkout: RunCheckout | null = null,
+  thread: RunCheckout | null = null,
 ): string => {
   const run = record.run;
   const parts: Array<string> = [];
@@ -132,7 +222,7 @@ export const stepPrompt = (
   parts.push(
     `You are the **${role.name}** in the "${run.mode.name}" agent mode. Roles hand work to each other through structured reports.`,
     `## Task\n${run.task}`,
-    checkoutRule(record, checkout),
+    checkoutRule(record, step, thread),
   );
   // The lead works in the user's own thread, where a step's reply reads like the outcome.
   if (stepOf(run.mode, run.mode.start)?.role === role.id) {
@@ -142,10 +232,12 @@ export const stepPrompt = (
   }
   if (run.plan !== null) {
     const steps = run.plan.steps.map(
-      (planStep) => `- [${planStep.status}] ${planStep.id}: ${planStep.title}`,
+      (planStep) =>
+        `- [${planStep.status}] ${planStep.id}: ${planStep.title}${planStep.checkout ? ` (in \`${planStep.checkout}\`)` : ""}`,
     );
     parts.push(`## Plan\n${run.plan.summary}\n${steps.join("\n")}`);
-    if (run.plan.testCommand) parts.push(`Tests: \`${run.plan.testCommand}\``);
+    if (run.plan.testCommand && run.plan.checkouts === undefined)
+      parts.push(`Tests: \`${run.plan.testCommand}\``);
   }
   if (run.history.length > 0) {
     const lines = run.history
@@ -161,7 +253,10 @@ export const stepPrompt = (
   if (step.foreach === true && record.planStep !== null) {
     const planStep = run.plan?.steps.find((candidate) => candidate.id === record.planStep);
     if (planStep !== undefined) {
-      ask.push(`### Plan step ${planStep.id}: ${planStep.title}\n${planStep.instructions}`);
+      const checkout = planStepCheckout(planStep, workCheckouts(record, thread));
+      ask.push(
+        `### Plan step ${planStep.id}: ${planStep.title}\nWork in ${where(checkout ?? null)}.\n\n${planStep.instructions}`,
+      );
     }
   }
   if (step.report === "triage" && record.requests !== null)
@@ -191,19 +286,19 @@ export interface RunLinks {
 const RESULT_ASK = [
   "Write the result for the user in this thread. It is the first thing they read about this run, so make it complete:",
   "- what was done and how it ended, in a few sentences",
-  "- the files changed, from `git status` and `git diff --stat` in this checkout (or that none changed)",
+  "- the files changed, from `git status` and `git diff --stat` in each checkout below (or that none changed)",
   "- how it was checked: test results and what the reviews found",
   "- anything left open: blocked steps, rejected requests, follow-ups",
-  "- a final **Links** section: copy every line under Role threads and Pull requests below as is. They are Markdown links that open in this app, so keep the `[label](...)` form.",
+  "- a final **Links** section: copy every line under Role threads and Pull requests below as is, and add any pull request you opened. Role thread lines are Markdown links that open in this app, so keep the `[label](...)` form.",
 ].join("\n");
 
-const runFacts = (record: RunRecord, links: RunLinks, checkout: RunCheckout | null): string => {
+const runFacts = (record: RunRecord, links: RunLinks, thread: RunCheckout | null): string => {
   const history = record.run.history.map(
     (entry) =>
       `- ${entry.step} (${entry.by}) -> ${entry.outcome}: ${entry.summary.length > 300 ? `${entry.summary.slice(0, 300)}…` : entry.summary}`,
   );
   const parts = [
-    `## Checkout\nThe run worked in ${where(checkout)}.`,
+    `## Checkouts\nThe run worked in:\n${checkoutList(workCheckouts(record, thread))}`,
     `## What happened\n${history.join("\n")}`,
   ];
   if (links.threads.length > 0)
@@ -219,24 +314,24 @@ const runFacts = (record: RunRecord, links: RunLinks, checkout: RunCheckout | nu
 export const openPullRequestPrompt = (
   record: RunRecord,
   links: RunLinks,
-  checkout: RunCheckout | null,
+  thread: RunCheckout | null,
 ): string =>
   [
-    `The "${record.run.mode.name}" run is done, and its changes are uncommitted in ${where(checkout)}. Publish them from there: if it is on the default branch, create a branch for this task in it first. Commit all changes, push, and open a pull request (use the pull request tools you have). In its description: what changed and why, the plan, and what happened below.`,
-    `Once the pull request is open: ${RESULT_ASK}`,
-    runFacts(record, links, checkout),
+    `The "${record.run.mode.name}" run is done, and its changes are uncommitted in the checkouts below. Publish each one that has changes, from that checkout: if it is on its default branch, create a branch for this task there first, then commit all changes, push, and open a pull request. Use your pull request tools when they work on that checkout, otherwise \`gh\` run there. In each description: what changed and why, the plan, and what happened below.`,
+    `Once the pull requests are open: ${RESULT_ASK}`,
+    runFacts(record, links, thread),
   ].join("\n\n");
 
 /** The last turn of a finished run: the lead tells the user how it went. */
 export const wrapUpPrompt = (
   record: RunRecord,
   links: RunLinks,
-  checkout: RunCheckout | null,
+  thread: RunCheckout | null,
 ): string =>
   [
     `The "${record.run.mode.name}" run is finished. Do not change files or redo any work.`,
     RESULT_ASK,
-    runFacts(record, links, checkout),
+    runFacts(record, links, thread),
   ].join("\n\n");
 
 /** Next plan step for a `foreach` step, if any is pending. */
@@ -255,11 +350,25 @@ export const reportDetails = (
     parts.push(
       [
         "Plan:",
-        ...report.steps.map((step) => `- ${step.id}: ${step.title}\n  ${step.instructions}`),
+        ...report.steps.map(
+          (step) =>
+            `- ${step.id}: ${step.title}${step.checkout ? ` (in ${step.checkout})` : ""}\n  ${step.instructions}`,
+        ),
       ].join("\n"),
     );
   }
   if (report.testCommand) parts.push(`Tests: ${report.testCommand}`);
+  if (report.checkouts !== undefined && report.checkouts.length > 0) {
+    parts.push(
+      [
+        "Checkouts:",
+        ...report.checkouts.map(
+          (checkout) =>
+            `- ${checkout.path}${checkout.testCommand ? ` (tests: ${checkout.testCommand})` : ""}`,
+        ),
+      ].join("\n"),
+    );
+  }
   if (report.issues !== undefined && report.issues.length > 0) {
     parts.push(
       [
@@ -285,7 +394,10 @@ export const reportDetails = (
     parts.push(
       [
         "New plan steps:",
-        ...report.newSteps.map((step) => `- ${step.id}: ${step.title}\n  ${step.instructions}`),
+        ...report.newSteps.map(
+          (step) =>
+            `- ${step.id}: ${step.title}${step.checkout ? ` (in ${step.checkout})` : ""}\n  ${step.instructions}`,
+        ),
       ].join("\n"),
     );
   }

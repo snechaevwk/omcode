@@ -179,7 +179,7 @@ const bugfix: AgentMode = {
       report: "custom",
       outcomes: ["found", "unclear"],
       prompt:
-        "Find the root cause of the bug, and reproduce it if you can. The architect plans the fix from your report's summary alone, so put in it the root cause, where it is (file:line), how to reproduce it, and your evidence. Report `found`, or `unclear` with what is still unknown and what would settle it.",
+        "Find the root cause of the bug, and reproduce it if you can. The architect plans the fix from your report's summary alone, so put in it the root cause, where it is (the repository and file:line), how to reproduce it, and your evidence. Report `found`, or `unclear` with what is still unknown and what would settle it.",
       routes: { found: "plan", unclear: "end" },
     },
     {

@@ -11,7 +11,7 @@ import {
   stepOf,
 } from "./flow.ts";
 import { BUILTIN_MODES, BUILTIN_ROLES } from "./presets.ts";
-import { reportDetails, reportSchema, stepPrompt, wrapUpPrompt } from "./prompts.ts";
+import { reportDetails, reportSchema, stepPrompt, workCheckouts, wrapUpPrompt } from "./prompts.ts";
 import { sumUsage } from "./runUsage.ts";
 
 const team = BUILTIN_MODES.find((mode) => mode.id === "team")!;
@@ -149,13 +149,10 @@ describe("agent mode flow", () => {
     ]);
   });
 
-  it("offers every report a blocker and tells roles to use it for work outside the checkout", () => {
+  it("offers every report a blocker", () => {
     for (const candidate of team.steps.filter((entry) => entry.kind === "agent")) {
       expect(Object.keys(reportSchema(candidate).properties as object)).toContain("blocker");
     }
-    expect(stepPrompt(recordFor(), step("plan"), BUILTIN_ROLES[0]!)).toContain(
-      "If the task needs changes outside this checkout, do not plan or work around it: report it as your `blocker`",
-    );
     expect(
       reportDetails({ outcome: "planned", summary: "", blocker: "Fix is in another repo." }),
     ).toContain("Blocker: Fix is in another repo.");
@@ -281,7 +278,7 @@ describe("run threads", () => {
       },
       { path: "/repo", branch: "main" },
     );
-    expect(prompt).toContain("The run worked in `/repo` (branch `main`).");
+    expect(prompt).toContain("The run worked in:\n- `/repo` (branch `main`)");
     expect(prompt).toContain("- implement (Implementer) -> done: Added the limiter.");
     expect(prompt).toContain("## Role threads\n- [Team · Implementer]");
     expect(prompt).toContain("## Pull requests\n- https://github.com/acme/app/pull/7");
@@ -290,16 +287,50 @@ describe("run threads", () => {
 });
 
 describe("step prompts", () => {
-  it("keeps every role in the run's checkout and tells the lead its reply is not the result", () => {
+  it("keeps changes in the run's checkouts and tells the lead its reply is not the result", () => {
     const checkout = { path: "/repo", branch: "main" };
     const implement = stepPrompt(recordFor(), step("implement"), BUILTIN_ROLES[1]!, checkout);
-    expect(implement).toContain("works in one checkout: `/repo` (branch `main`)");
+    expect(implement).toContain(
+      "The run's checkout is `/repo` (branch `main`), unless the plan sets up others",
+    );
     expect(implement).toContain("do not commit or push");
-    expect(implement).toContain("The run commits and opens the pull request at the end.");
+    expect(implement).toContain("The run commits and opens the pull requests at the end.");
     expect(implement).not.toContain("Your reply is one step");
     const plan = stepPrompt(recordFor(), step("plan"), BUILTIN_ROLES[0]!);
-    expect(plan).toContain("works in one checkout: this thread's checkout.");
+    expect(plan).toContain("The run's checkout is this thread's checkout, unless");
+    expect(plan).toContain("prepare a checkout in each the way your own rules say");
     expect(plan).toContain("Your reply is one step, not the run's result");
+  });
+
+  it("moves the whole run to the checkouts the plan set up in other repositories", () => {
+    const thread = { path: "/hub", branch: "main" };
+    const record = applyReport(recordFor(), step("plan"), {
+      outcome: "planned",
+      summary: "Fix both libraries.",
+      testCommand: "hub-tests",
+      checkouts: [
+        { path: "/ws/lib-a", testCommand: "npm test" },
+        { path: "/ws/lib-b", testCommand: null },
+      ],
+      steps: [
+        { id: "s1", title: "Fix A", instructions: "Do A.", checkout: "/ws/lib-a" },
+        { id: "s2", title: "Fix B", instructions: "Do B.", checkout: "/ws/lib-b" },
+      ],
+    });
+    expect(workCheckouts(record, thread)).toEqual([
+      { path: "/ws/lib-a", branch: null, testCommand: "npm test" },
+      { path: "/ws/lib-b", branch: null, testCommand: null },
+    ]);
+    const implement = stepPrompt(
+      { ...record, planStep: "s2" },
+      step("implement"),
+      BUILTIN_ROLES[1]!,
+      thread,
+    );
+    expect(implement).toContain("- `/ws/lib-a`, tests: `npm test`\n- `/ws/lib-b`");
+    expect(implement).toContain("### Plan step s2: Fix B\nWork in `/ws/lib-b`.");
+    expect(implement).not.toContain("hub-tests");
+    expect(workCheckouts(recordFor(), thread)).toEqual([{ ...thread, testCommand: null }]);
   });
 });
 

@@ -182,6 +182,19 @@ function RunPanel({
               <SectionTitle>
                 <T>Plan</T>
               </SectionTitle>
+              {run.plan.checkouts !== undefined && run.plan.checkouts.length > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  <T>Works in</T>{" "}
+                  {run.plan.checkouts.map((checkout, index) => (
+                    <span key={checkout.path}>
+                      {index > 0 ? ", " : null}
+                      <span className="font-mono text-foreground">
+                        {checkoutName(checkout.path)}
+                      </span>
+                    </span>
+                  ))}
+                </p>
+              ) : null}
               <ul className="space-y-0.5 text-xs">
                 {run.plan.steps.map((planStep) => (
                   <li key={planStep.id} className="flex gap-2">
@@ -199,6 +212,12 @@ function RunPanel({
                     </span>
                     <span className="min-w-0 truncate">
                       {planStep.id}: {planStep.title}
+                      {planStep.checkout !== undefined && (run.plan?.checkouts?.length ?? 0) > 1 ? (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · {checkoutName(planStep.checkout)}
+                        </span>
+                      ) : null}
                     </span>
                   </li>
                 ))}
@@ -304,6 +323,8 @@ function RunPanel({
     </div>
   );
 }
+
+const checkoutName = (path: string) => path.split(/[\\/]/).findLast((part) => part !== "") ?? path;
 
 function SectionTitle({ children }: { readonly children: ReactNode }) {
   return <p className="text-xs font-semibold text-foreground">{children}</p>;

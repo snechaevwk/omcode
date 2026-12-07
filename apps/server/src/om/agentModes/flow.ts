@@ -14,15 +14,26 @@ import {
 import * as Schema from "effect/Schema";
 
 /** What a role hands back. Fields a report kind does not use are absent. */
+const ReportedPlanStep = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  instructions: Schema.String,
+  checkout: Schema.optional(Schema.NullOr(Schema.String)),
+});
+
 export const AgentReport = Schema.Struct({
   outcome: Schema.String,
   summary: Schema.String,
-  steps: Schema.optional(
+  steps: Schema.optional(Schema.Array(ReportedPlanStep)),
+  testCommand: Schema.optional(Schema.NullOr(Schema.String)),
+  checkouts: Schema.optional(
     Schema.Array(
-      Schema.Struct({ id: Schema.String, title: Schema.String, instructions: Schema.String }),
+      Schema.Struct({
+        path: Schema.String,
+        testCommand: Schema.optional(Schema.NullOr(Schema.String)),
+      }),
     ),
   ),
-  testCommand: Schema.optional(Schema.NullOr(Schema.String)),
   issues: Schema.optional(
     Schema.Array(
       Schema.Struct({
@@ -37,11 +48,7 @@ export const AgentReport = Schema.Struct({
   rejected: Schema.optional(
     Schema.Array(Schema.Struct({ issue: Schema.String, reason: Schema.String })),
   ),
-  newSteps: Schema.optional(
-    Schema.Array(
-      Schema.Struct({ id: Schema.String, title: Schema.String, instructions: Schema.String }),
-    ),
-  ),
+  newSteps: Schema.optional(Schema.Array(ReportedPlanStep)),
   /** What no role in the run can get past; the run stops for the user. */
   blocker: Schema.optional(Schema.NullOr(Schema.String)),
 });
@@ -81,6 +88,14 @@ export const stepOf = (mode: AgentMode, id: string): AgentModeStep | undefined =
 export const pendingPlanStep = (run: AgentModeRun): AgentPlanStep | undefined =>
   run.plan?.steps.find((step) => step.status === "pending");
 
+const toPlanStep = (planStep: typeof ReportedPlanStep.Type, id: string): AgentPlanStep => ({
+  id,
+  title: planStep.title,
+  instructions: planStep.instructions,
+  status: "pending",
+  ...(planStep.checkout?.trim() ? { checkout: planStep.checkout.trim() } : {}),
+});
+
 /** The plan and request notes after `step` reported `report`. */
 export const applyReport = (
   record: RunRecord,
@@ -90,15 +105,19 @@ export const applyReport = (
   let run = record.run;
   let requests = record.requests;
   if (step.report === "plan") {
+    const checkouts = (report.checkouts ?? [])
+      .map((checkout) => ({
+        path: checkout.path.trim(),
+        testCommand: checkout.testCommand?.trim() || null,
+      }))
+      .filter((checkout) => checkout.path !== "");
     run = {
       ...run,
       plan: {
         summary: report.summary,
         testCommand: report.testCommand ?? null,
-        steps: (report.steps ?? []).map((planStep) => ({
-          ...planStep,
-          status: "pending" as const,
-        })),
+        steps: (report.steps ?? []).map((planStep) => toPlanStep(planStep, planStep.id)),
+        ...(checkouts.length > 0 ? { checkouts } : {}),
       },
     };
   }
@@ -116,13 +135,14 @@ export const applyReport = (
   }
   if (step.report === "triage" && report.outcome === "revise" && run.plan !== null) {
     const taken = new Set(run.plan.steps.map((planStep) => planStep.id));
-    const added = (report.newSteps ?? []).map((planStep, index) => ({
-      ...planStep,
-      id: taken.has(planStep.id)
-        ? `${planStep.id}-${run.plan!.steps.length + index + 1}`
-        : planStep.id,
-      status: "pending" as const,
-    }));
+    const added = (report.newSteps ?? []).map((planStep, index) =>
+      toPlanStep(
+        planStep,
+        taken.has(planStep.id)
+          ? `${planStep.id}-${run.plan!.steps.length + index + 1}`
+          : planStep.id,
+      ),
+    );
     // A blocked step stays blocked: the new steps do the work instead of it.
     run = { ...run, plan: { ...run.plan, steps: [...run.plan.steps, ...added] } };
   }
