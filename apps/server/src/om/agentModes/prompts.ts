@@ -289,7 +289,7 @@ const RESULT_ASK = [
   "- the files changed, from `git status` and `git diff --stat` in each checkout below (or that none changed)",
   "- how it was checked: test results and what the reviews found",
   "- anything left open: blocked steps, rejected requests, follow-ups",
-  "- a final **Links** section: every pull request this run opened, or the pushed branch link where only the branch could be published, then every line under Role threads and Pull requests below as is. Role thread lines are Markdown links that open in this app, so keep the `[label](...)` form.",
+  "- a final **Links** section: any pull request this run opened, or the pushed branch link where only the branch could be published, then every line under Role threads and Pull requests below as is. Role thread lines are Markdown links that open in this app, so keep the `[label](...)` form.",
 ].join("\n");
 
 const runFacts = (record: RunRecord, links: RunLinks, thread: RunCheckout | null): string => {
@@ -341,7 +341,7 @@ export const wrapUpPrompt = (
   thread: RunCheckout | null,
 ): string =>
   [
-    `The "${record.run.mode.name}" run is finished. Do not change files or redo any work.`,
+    `The "${record.run.mode.name}" run is finished. Do not change files, publish anything or redo any work.`,
     RESULT_ASK,
     runFacts(record, links, thread),
   ].join("\n\n");
