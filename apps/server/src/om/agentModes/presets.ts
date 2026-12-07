@@ -169,9 +169,19 @@ const bugfix: AgentMode = {
   id: "bugfix",
   name: "Bugfix",
   description:
-    "Reproduce the bug with a failing test first, then fix it and have QA check the fix.",
-  start: "plan",
+    "The investigator finds the root cause, the architect plans a failing test and the fix, then the implementer fixes it and QA checks the fix.",
+  start: "investigate",
   steps: [
+    {
+      id: "investigate",
+      kind: "agent",
+      role: "investigator",
+      report: "custom",
+      outcomes: ["found", "unclear"],
+      prompt:
+        "Find the root cause of the bug, and reproduce it if you can. The architect plans the fix from your report's summary alone, so put in it the root cause, where it is (file:line), how to reproduce it, and your evidence. Report `found`, or `unclear` with what is still unknown and what would settle it.",
+      routes: { found: "plan", unclear: "end" },
+    },
     {
       id: "plan",
       kind: "agent",
@@ -179,7 +189,7 @@ const bugfix: AgentMode = {
       report: "plan",
       approve: true,
       prompt:
-        "Find the root cause. The first plan step must add a test that fails because of the bug; later steps fix it so that test passes.",
+        "Plan the fix for the root cause the investigator found. The first plan step must add a test that fails because of the bug; later steps fix it so that test passes.",
       routes: { planned: "implement" },
     },
     {

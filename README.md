@@ -47,14 +47,14 @@ An agent mode is a team of **agent roles** and a flow between them. Pick one whe
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Team**        | Architect plans → implementer does each plan step → tests → QA → security review → pull request (asks you first). Failed tests and review requests go back to the architect, who decides what to act on. |
 | **Quick**       | Architect plans → implementer → tests. For small changes.                                                                                                                                                |
-| **Bugfix**      | Architect finds the root cause and plans a failing test first (waits for your approval) → implementer → tests → QA.                                                                                      |
+| **Bugfix**      | Investigator finds the root cause → architect plans a failing test first (waits for your approval) → implementer → tests → QA. Stops after the investigation if the cause stays unclear.                 |
 | **Investigate** | The investigator answers a question about the code or finds the cause of a problem, with evidence. Changes nothing.                                                                                      |
 | **Plan only**   | Architect plans and waits for your approval. Nothing is implemented.                                                                                                                                     |
 | **Review**      | QA → security review the uncommitted changes, or a branch the task names → the architect sorts their findings into a fix plan. Changes nothing.                                                          |
 
 **Built-in roles:** Architect, Implementer, QA, Security reviewer, and Investigator.
 
-Built-in modes and roles added in a newer version don't show up in a settings file you already have. Click **Restore built-ins** in **Settings → Agent modes** to add them; it also resets any built-in you changed.
+Built-in modes and roles added or changed in a newer version don't show up in a settings file you already have. Click **Restore built-ins** in **Settings → Agent modes** to get them; it also resets any built-in you changed.
 
 **How a run works:**
 
