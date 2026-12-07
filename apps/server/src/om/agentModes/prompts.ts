@@ -289,7 +289,7 @@ const RESULT_ASK = [
   "- the files changed, from `git status` and `git diff --stat` in each checkout below (or that none changed)",
   "- how it was checked: test results and what the reviews found",
   "- anything left open: blocked steps, rejected requests, follow-ups",
-  "- a final **Links** section: copy every line under Role threads and Pull requests below as is, and add any pull request you opened. Role thread lines are Markdown links that open in this app, so keep the `[label](...)` form.",
+  "- a final **Links** section: every pull request this run opened, or the pushed branch link where only the branch could be published, then every line under Role threads and Pull requests below as is. Role thread lines are Markdown links that open in this app, so keep the `[label](...)` form.",
 ].join("\n");
 
 const runFacts = (record: RunRecord, links: RunLinks, thread: RunCheckout | null): string => {
@@ -311,14 +311,26 @@ const runFacts = (record: RunRecord, links: RunLinks, thread: RunCheckout | null
   return parts.join("\n\n");
 };
 
+/**
+ * Agents with careful publishing rules otherwise stop at "the PR tools target another checkout"
+ * and publish nothing, so the step says why each checkout is safe to publish from itself.
+ */
 export const openPullRequestPrompt = (
   record: RunRecord,
   links: RunLinks,
   thread: RunCheckout | null,
 ): string =>
   [
-    `The "${record.run.mode.name}" run is done, and its changes are uncommitted in the checkouts below. Publish each one that has changes, from that checkout: if it is on its default branch, create a branch for this task there first, then commit all changes, push, and open a pull request. Use your pull request tools when they work on that checkout, otherwise \`gh\` run there. In each description: what changed and why, the plan, and what happened below.`,
-    `Once the pull requests are open: ${RESULT_ASK}`,
+    `The "${record.run.mode.name}" run is done, and its changes are uncommitted in the checkouts below. Publishing them is the last step of the run, and it is required: the user started this run to get a pull request for each repository it changed, so do it now without asking again. It is your job even if your role does not otherwise change files.`,
+    [
+      "For each checkout below that has changes, working inside that checkout:",
+      "1. If it is on its default branch, create a branch for this task there.",
+      "2. Commit all its changes with a clear message, and push the branch.",
+      `3. Open a pull request for that branch. Your pull request tools only reach this thread's own checkout (${where(thread)}). For any other checkout, run the forge's command line inside it, such as \`gh pr create\`, or the publishing command your own rules name. A command run inside a checkout publishes exactly that repository and branch, so this is not publishing from the wrong place.`,
+      "4. If the pull request cannot be opened, still push the branch and give its link, or a link that opens a pull request for it, and say what stopped you. Only if even pushing fails, say why and leave the commit in place.",
+      "In each description: what changed and why, the plan, and what happened below.",
+    ].join("\n"),
+    `Then: ${RESULT_ASK}`,
     runFacts(record, links, thread),
   ].join("\n\n");
 

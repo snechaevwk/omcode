@@ -11,7 +11,14 @@ import {
   stepOf,
 } from "./flow.ts";
 import { BUILTIN_MODES, BUILTIN_ROLES } from "./presets.ts";
-import { reportDetails, reportSchema, stepPrompt, workCheckouts, wrapUpPrompt } from "./prompts.ts";
+import {
+  openPullRequestPrompt,
+  reportDetails,
+  reportSchema,
+  stepPrompt,
+  workCheckouts,
+  wrapUpPrompt,
+} from "./prompts.ts";
 import { sumUsage } from "./runUsage.ts";
 
 const team = BUILTIN_MODES.find((mode) => mode.id === "team")!;
@@ -233,16 +240,42 @@ describe("agent mode flow", () => {
   });
 
   it("ends the run on `end` routes", () => {
-    const quick = BUILTIN_MODES.find((mode) => mode.id === "quick")!;
+    const investigate = BUILTIN_MODES.find((mode) => mode.id === "investigate")!;
     expect(
       nextStep(
-        recordFor({ run: { ...recordFor().run, mode: quick } }),
-        stepOf(quick, "tests")!,
-        "pass",
+        recordFor({ run: { ...recordFor().run, mode: investigate } }),
+        stepOf(investigate, "investigate")!,
+        "answered",
       ),
-    ).toEqual({
-      type: "end",
-    });
+    ).toEqual({ type: "end" });
+  });
+
+  it("ends every built-in mode that changes code with a pull request", () => {
+    for (const mode of BUILTIN_MODES.filter((candidate) =>
+      candidate.steps.some((entry) => entry.role === "implementer"),
+    )) {
+      expect(mode.steps.some((entry) => entry.action === "open_pr")).toBe(true);
+    }
+    const prompt = openPullRequestPrompt(
+      recordFor({
+        run: {
+          ...recordFor().run,
+          plan: {
+            summary: "",
+            testCommand: null,
+            steps: [],
+            checkouts: [{ path: "/ws/lib-a", testCommand: null }],
+          },
+        },
+      }),
+      { threads: [], pullRequests: [] },
+      { path: "/hub", branch: "master" },
+    );
+    expect(prompt).toContain("it is required");
+    expect(prompt).toContain("- `/ws/lib-a`");
+    expect(prompt).toContain("only reach this thread's own checkout (`/hub` (branch `master`))");
+    expect(prompt).toContain("`gh pr create`");
+    expect(prompt).toContain("still push the branch and give its link");
   });
 });
 

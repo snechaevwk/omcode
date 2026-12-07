@@ -126,7 +126,7 @@ const team: AgentMode = {
       report: "triage",
       routes: { revise: "implement", proceed: "$return" },
     },
-    { id: "pr", kind: "action", action: "open_pr", approve: true, routes: {} },
+    { id: "pr", kind: "action", action: "open_pr", routes: {} },
   ],
   limits: { maxEdges: reviewLoop(["tests", "qa", "security", "implement"]), maxHandoffs: 40 },
 };
@@ -135,7 +135,7 @@ const quick: AgentMode = {
   id: "quick",
   name: "Quick",
   description:
-    "For small changes: the architect plans, the implementer does it, the tests prove it.",
+    "For small changes: the architect plans, the implementer does it, the tests prove it, and a pull request opens.",
   start: "plan",
   steps: [
     {
@@ -153,7 +153,7 @@ const quick: AgentMode = {
       foreach: true,
       routes: { done: "tests", blocked: "review" },
     },
-    { id: "tests", kind: "action", action: "run_tests", routes: { pass: "end", fail: "review" } },
+    { id: "tests", kind: "action", action: "run_tests", routes: { pass: "pr", fail: "review" } },
     {
       id: "review",
       kind: "agent",
@@ -161,6 +161,7 @@ const quick: AgentMode = {
       report: "triage",
       routes: { revise: "implement", proceed: "$return" },
     },
+    { id: "pr", kind: "action", action: "open_pr", routes: {} },
   ],
   limits: { maxEdges: { "tests->review": 2, "implement->review": 1 }, maxHandoffs: 20 },
 };
@@ -169,7 +170,7 @@ const bugfix: AgentMode = {
   id: "bugfix",
   name: "Bugfix",
   description:
-    "The investigator finds the root cause and plans a failing test and the fix, then the implementer fixes it and QA checks the fix.",
+    "The investigator finds the root cause and plans a failing test and the fix, the implementer fixes it, QA checks the fix, and a pull request opens.",
   start: "plan",
   steps: [
     {
@@ -196,7 +197,7 @@ const bugfix: AgentMode = {
       kind: "agent",
       role: "qa",
       report: "verdict",
-      routes: { pass: "end", changes: "review" },
+      routes: { pass: "pr", changes: "review" },
     },
     {
       id: "review",
@@ -205,6 +206,7 @@ const bugfix: AgentMode = {
       report: "triage",
       routes: { revise: "implement", proceed: "$return" },
     },
+    { id: "pr", kind: "action", action: "open_pr", routes: {} },
   ],
   limits: { maxEdges: reviewLoop(["tests", "qa", "implement"]), maxHandoffs: 30 },
 };

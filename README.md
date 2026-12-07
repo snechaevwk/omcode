@@ -43,14 +43,14 @@ An agent mode is a team of **agent roles** and a flow between them. Pick one whe
 
 **Built-in modes:**
 
-| Mode            | Flow                                                                                                                                                                                                     |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Team**        | Architect plans → implementer does each plan step → tests → QA → security review → pull request (asks you first). Failed tests and review requests go back to the architect, who decides what to act on. |
-| **Quick**       | Architect plans → implementer → tests. For small changes.                                                                                                                                                |
-| **Bugfix**      | Investigator finds the root cause and plans a failing test first (waits for your approval) → implementer → tests → QA. The investigator also decides on failed tests and QA requests.                    |
-| **Investigate** | The investigator answers a question about the code or finds the cause of a problem, with evidence. Changes nothing.                                                                                      |
-| **Plan only**   | Architect plans and waits for your approval. Nothing is implemented.                                                                                                                                     |
-| **Review**      | QA → security review the uncommitted changes, or a branch the task names → the architect sorts their findings into a fix plan. Changes nothing.                                                          |
+| Mode            | Flow                                                                                                                                                                                                 |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Team**        | Architect plans → implementer does each plan step → tests → QA → security review → pull request. Failed tests and review requests go back to the architect, who decides what to act on.              |
+| **Quick**       | Architect plans → implementer → tests → pull request. For small changes.                                                                                                                             |
+| **Bugfix**      | Investigator finds the root cause and plans a failing test first (waits for your approval) → implementer → tests → QA → pull request. The investigator also decides on failed tests and QA requests. |
+| **Investigate** | The investigator answers a question about the code or finds the cause of a problem, with evidence. Changes nothing.                                                                                  |
+| **Plan only**   | Architect plans and waits for your approval. Nothing is implemented.                                                                                                                                 |
+| **Review**      | QA → security review the uncommitted changes, or a branch the task names → the architect sorts their findings into a fix plan. Changes nothing.                                                      |
 
 **Built-in roles:** Architect, Implementer, QA, Security reviewer, and Investigator.
 
@@ -60,7 +60,7 @@ Built-in modes and roles added or changed in a newer version don't show up in a 
 
 - The mode's first role, usually the architect, works in your thread, so its plan lands where you can read it.
 - The other roles each get a thread of their own. These threads stay out of the sidebar. They are listed, with the one working now, in the thread details panel on the right, and open from there or from the run panel.
-- All roles change files in the run's checkouts, so tests and reviews see the work. That is your thread's checkout, unless the fix belongs in other repositories: then the role that writes the plan finds them, sets up a checkout in each the way your own agent rules say (for example a new worktree or workspace on a task branch), and the whole run works there. So a run started from a hub project can fix several repositories, with one pull request each. Roles are told not to switch branches, move to other checkouts or commit: Team mode commits and opens the pull requests at the end, and other modes leave the changes uncommitted for you. To keep a run off your main checkout, start the thread in a new worktree.
+- All roles change files in the run's checkouts, so tests and reviews see the work. That is your thread's checkout, unless the fix belongs in other repositories: then the role that writes the plan finds them, sets up a checkout in each the way your own agent rules say (for example a new worktree or workspace on a task branch), and the whole run works there. So a run started from a hub project can fix several repositories, with one pull request each. Roles are told not to switch branches, move to other checkouts or commit until the end: Team, Quick and Bugfix then commit, push and open a pull request in each checkout that changed, using the command line inside checkouts of other repositories, since the app's pull request tools only reach your thread's own. Where a pull request can't be opened, you get the pushed branch's link instead. To keep a run off your main checkout, start the thread in a new worktree.
 - When a role hits something no role in the run can get past, such as missing access or a decision only you can make, it reports a blocker and the run waits for you: answer it and redo the step, continue anyway, or abort.
 - While the run goes on, your thread shows as **Working** in the sidebar, even when another role is doing the work.
 - Each step ends with a structured report, and what it reports picks the next step. For example, QA reporting `changes` sends the work back to the architect.
