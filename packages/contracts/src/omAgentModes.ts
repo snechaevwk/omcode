@@ -222,7 +222,7 @@ export const EMPTY_AGENT_MODE_RUN_COUNTERS: AgentModeRunCounters = {
 
 export const AgentModeRunStatus = Schema.Literals([
   "running",
-  /** Waits for the user: an approval, or a limit that was reached. */
+  /** Waits for the user: an approval, a limit that was reached, or a role's blocker. */
   "waiting",
   "completed",
   "failed",
@@ -241,8 +241,11 @@ export const AgentModeRun = Schema.Struct({
   status: AgentModeRunStatus,
   /** Why it waits, failed or ended. */
   detail: Schema.NullOr(Schema.String),
-  /** What waits on the user, when `status` is `waiting`. */
-  waiting: Schema.NullOr(Schema.Literals(["approval", "limit"])),
+  /**
+   * What waits on the user, when `status` is `waiting`. `blocker`: a role reported something no
+   * role in the run can get past, such as work outside the run's checkout.
+   */
+  waiting: Schema.NullOr(Schema.Literals(["approval", "limit", "blocker"])),
   current: Schema.NullOr(Schema.String),
   plan: Schema.NullOr(
     Schema.Struct({
@@ -284,7 +287,7 @@ export const AgentModesRunUpdate = Schema.Struct({ run: Schema.NullOr(AgentModeR
 export const AgentModesActiveRun = Schema.Struct({
   runId: Schema.String,
   status: Schema.Literals(["running", "waiting"]),
-  waiting: Schema.NullOr(Schema.Literals(["approval", "limit"])),
+  waiting: Schema.NullOr(Schema.Literals(["approval", "limit", "blocker"])),
   startedAt: Schema.String,
 });
 export type AgentModesActiveRun = typeof AgentModesActiveRun.Type;
@@ -306,7 +309,7 @@ export type AgentModesRunUsage = typeof AgentModesRunUsage.Type;
 export const AgentModesControlInput = Schema.Struct({
   runId: Schema.String,
   action: Schema.Literals(["approve", "redo", "continue", "abort"]),
-  /** With `redo`: what the role should do differently. */
+  /** With `redo`: what the role should do differently, or the answer to its blocker. */
   note: Schema.optional(Schema.String),
 });
 export type AgentModesControlInput = typeof AgentModesControlInput.Type;

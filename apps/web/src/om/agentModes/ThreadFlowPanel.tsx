@@ -85,7 +85,11 @@ function RunPanel({
   const statusText: Record<AgentModeRun["status"], string> = {
     running: gt("Running"),
     waiting:
-      run.waiting === "approval" ? gt("Waiting for your approval") : gt("Stopped at a limit"),
+      run.waiting === "approval"
+        ? gt("Waiting for your approval")
+        : run.waiting === "blocker"
+          ? gt("Blocked: needs you")
+          : gt("Stopped at a limit"),
     completed: gt("Finished"),
     failed: gt("Failed"),
     cancelled: gt("Aborted"),
@@ -163,7 +167,14 @@ function RunPanel({
             }}
           />
           {run.detail !== null && run.status !== "running" ? (
-            <p className="text-xs text-muted-foreground">{run.detail}</p>
+            <p
+              className={cn(
+                "text-xs",
+                run.waiting === "blocker" ? "text-warning-foreground" : "text-muted-foreground",
+              )}
+            >
+              {run.detail}
+            </p>
           ) : null}
           <RunStats environmentId={environmentId} run={run} usage={usage} />
           {run.plan !== null && run.plan.steps.length > 0 ? (
@@ -241,6 +252,31 @@ function RunPanel({
                     onClick={() => void act("redo")}
                   >
                     <T>Redo</T>
+                  </Button>
+                </>
+              ) : run.waiting === "blocker" ? (
+                <>
+                  <Input
+                    size="compact"
+                    className="min-w-40 flex-1"
+                    placeholder={gt("Your answer to the blocker")}
+                    value={note}
+                    onChange={(event) => setNote(event.target.value)}
+                  />
+                  <Button
+                    size="xs"
+                    disabled={busy || note.trim() === ""}
+                    onClick={() => void act("redo")}
+                  >
+                    <T>Answer and redo</T>
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void act("approve")}
+                  >
+                    <T>Continue anyway</T>
                   </Button>
                 </>
               ) : run.waiting === "limit" ? (

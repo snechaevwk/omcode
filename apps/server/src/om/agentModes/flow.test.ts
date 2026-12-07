@@ -11,7 +11,7 @@ import {
   stepOf,
 } from "./flow.ts";
 import { BUILTIN_MODES, BUILTIN_ROLES } from "./presets.ts";
-import { reportDetails, stepPrompt, wrapUpPrompt } from "./prompts.ts";
+import { reportDetails, reportSchema, stepPrompt, wrapUpPrompt } from "./prompts.ts";
 import { sumUsage } from "./runUsage.ts";
 
 const team = BUILTIN_MODES.find((mode) => mode.id === "team")!;
@@ -114,6 +114,51 @@ describe("agent mode flow", () => {
       step: "security",
       handoff: true,
     });
+  });
+
+  it("keeps a blocked plan step blocked and goes back for the steps left after triage", () => {
+    const plan = {
+      summary: "",
+      testCommand: null,
+      steps: [
+        { id: "s1", title: "One", instructions: "", status: "pending" as const },
+        { id: "s2", title: "Two", instructions: "", status: "pending" as const },
+      ],
+    };
+    let record = applyReport(
+      recordFor({ planStep: "s1", run: { ...recordFor().run, plan } }),
+      step("implement"),
+      { outcome: "blocked", summary: "Cannot." },
+    );
+    record = { ...record, cameFrom: "implement" };
+    expect(nextStep(record, step("review"), "proceed")).toEqual({
+      type: "step",
+      step: "implement",
+      handoff: true,
+    });
+
+    record = applyReport(record, step("review"), {
+      outcome: "revise",
+      summary: "Another way.",
+      newSteps: [{ id: "s3", title: "Three", instructions: "" }],
+    });
+    expect(record.run.plan?.steps.map((planStep) => planStep.status)).toEqual([
+      "blocked",
+      "pending",
+      "pending",
+    ]);
+  });
+
+  it("offers every report a blocker and tells roles to use it for work outside the checkout", () => {
+    for (const candidate of team.steps.filter((entry) => entry.kind === "agent")) {
+      expect(Object.keys(reportSchema(candidate).properties as object)).toContain("blocker");
+    }
+    expect(stepPrompt(recordFor(), step("plan"), BUILTIN_ROLES[0]!)).toContain(
+      "If the task needs changes outside this checkout, do not plan or work around it: report it as your `blocker`",
+    );
+    expect(
+      reportDetails({ outcome: "planned", summary: "", blocker: "Fix is in another repo." }),
+    ).toContain("Blocker: Fix is in another repo.");
   });
 
   it("adds triage steps to the plan and carries review requests into the prompt", () => {

@@ -647,7 +647,6 @@ const make = Effect.gen(function* () {
           : {}),
         testOutput: step.kind === "action" ? record.testOutput : null,
       });
-      record = applyReport({ ...record, turn: null, note: null }, step, report);
       const entry = yield* historyEntry(
         step,
         by,
@@ -656,6 +655,25 @@ const make = Effect.gen(function* () {
         threadId,
         details,
       );
+      const blocker = report.blocker?.trim() ?? "";
+      if (blocker !== "") {
+        // Held unapplied: a redo starts the step over, Continue anyway applies it then.
+        yield* save({
+          ...record,
+          turn: null,
+          note: null,
+          held: report,
+          run: {
+            ...record.run,
+            history: [...record.run.history, entry],
+            status: "waiting",
+            waiting: "blocker",
+            detail: blocker,
+          },
+        });
+        return;
+      }
+      record = applyReport({ ...record, turn: null, note: null }, step, report);
       record = { ...record, run: { ...record.run, history: [...record.run.history, entry] } };
       if (step.approve === true) {
         yield* save({
@@ -799,21 +817,23 @@ const make = Effect.gen(function* () {
       return;
     }
     if (input.action === "approve") {
-      if (run.waiting !== "approval" || record.held === null)
+      if ((run.waiting !== "approval" && run.waiting !== "blocker") || record.held === null)
         return yield* fail("Nothing waits for approval.");
       const step = stepOf(run.mode, run.current ?? "");
       if (step === undefined) return yield* fail("The step waiting for approval is gone.");
-      const resumed: RunRecord = {
+      const unblocked: RunRecord = {
         ...record,
         held: null,
         run: { ...run, status: "running", waiting: null, detail: null },
       };
+      const resumed =
+        run.waiting === "blocker" ? applyReport(unblocked, step, record.held) : unblocked;
       if (yield* advance(resumed, step, record.held.outcome)) yield* startDriving(run.runId);
       return;
     }
     if (input.action === "redo") {
-      if (run.waiting !== "approval")
-        return yield* fail("Only a step waiting for approval can be redone.");
+      if (run.waiting !== "approval" && run.waiting !== "blocker")
+        return yield* fail("Only a step waiting for you can be redone.");
       const note = input.note?.trim() ?? "";
       const redone: RunRecord = {
         ...record,

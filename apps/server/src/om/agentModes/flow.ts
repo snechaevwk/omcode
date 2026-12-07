@@ -42,6 +42,8 @@ export const AgentReport = Schema.Struct({
       Schema.Struct({ id: Schema.String, title: Schema.String, instructions: Schema.String }),
     ),
   ),
+  /** What no role in the run can get past; the run stops for the user. */
+  blocker: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type AgentReport = typeof AgentReport.Type;
 
@@ -121,19 +123,8 @@ export const applyReport = (
         : planStep.id,
       status: "pending" as const,
     }));
-    // A blocked step is replaced by what the architect asks for instead.
-    run = {
-      ...run,
-      plan: {
-        ...run.plan,
-        steps: [
-          ...run.plan.steps.map((planStep) =>
-            planStep.status === "blocked" ? { ...planStep, status: "done" as const } : planStep,
-          ),
-          ...added,
-        ],
-      },
-    };
+    // A blocked step stays blocked: the new steps do the work instead of it.
+    run = { ...run, plan: { ...run.plan, steps: [...run.plan.steps, ...added] } };
   }
   const success = agentStepOutcomes(step)[0];
   if (report.outcome !== success && (report.issues ?? []).length > 0) {
@@ -165,6 +156,10 @@ export const nextStep = (record: RunRecord, step: AgentModeStep, outcome: string
   let target = step.routes[outcome] ?? AGENT_ROUTE_END;
   if (target === AGENT_ROUTE_RETURN) {
     const from = record.cameFrom === null ? undefined : stepOf(mode, record.cameFrom);
+    // Back to a step that works through the plan while plan steps are left for it.
+    if (from?.foreach === true && pendingPlanStep(record.run) !== undefined) {
+      return { type: "step", step: from.id, handoff: true };
+    }
     const fromSuccess = from === undefined ? undefined : agentStepOutcomes(from)[0];
     target =
       from === undefined || fromSuccess === undefined

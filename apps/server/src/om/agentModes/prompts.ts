@@ -34,56 +34,52 @@ const issuesSchema = {
   },
 } as const;
 
+const blockerSchema = {
+  type: "string",
+  description:
+    "Only for what no role in this run can get past: the work is outside this checkout, access is missing, or a decision only the user can make. Say what the user needs to do. The run stops until they answer. Leave it out for problems the next role can fix.",
+} as const;
+
 /** The report a step must submit. */
 export const reportSchema = (step: AgentModeStep): JsonSchema => {
   const outcome = { type: "string", enum: [...agentStepOutcomes(step)] };
   const summary = { type: "string", description: "What you did or found, in a few sentences." };
+  const report = (required: ReadonlyArray<string>, properties: JsonSchema): JsonSchema => ({
+    type: "object",
+    required: ["outcome", "summary", ...required],
+    properties: { outcome, summary, ...properties, blocker: blockerSchema },
+  });
   switch (step.report) {
     case "plan":
-      return {
-        type: "object",
-        required: ["outcome", "summary", "steps"],
-        properties: {
-          outcome,
-          summary: { type: "string", description: "The chosen approach and why." },
-          steps: { type: "array", items: planStepSchema },
-          testCommand: {
-            type: "string",
-            description: "Command that runs the relevant tests, if the project has them.",
-          },
+      return report(["steps"], {
+        summary: { type: "string", description: "The chosen approach and why." },
+        steps: { type: "array", items: planStepSchema },
+        testCommand: {
+          type: "string",
+          description: "Command that runs the relevant tests, if the project has them.",
         },
-      };
+      });
     case "verdict":
-      return {
-        type: "object",
-        required: ["outcome", "summary"],
-        properties: { outcome, summary, issues: issuesSchema },
-      };
+      return report([], { issues: issuesSchema });
     case "triage":
-      return {
-        type: "object",
-        required: ["outcome", "summary"],
-        properties: {
-          outcome: {
-            ...outcome,
-            description:
-              "revise: new steps for the implementer. proceed: continue without changes.",
-          },
-          summary,
-          accepted: { type: "array", items: { type: "string" } },
-          rejected: {
-            type: "array",
-            items: {
-              type: "object",
-              required: ["issue", "reason"],
-              properties: { issue: { type: "string" }, reason: { type: "string" } },
-            },
-          },
-          newSteps: { type: "array", items: planStepSchema },
+      return report([], {
+        outcome: {
+          ...outcome,
+          description: "revise: new steps for the implementer. proceed: continue without changes.",
         },
-      };
+        accepted: { type: "array", items: { type: "string" } },
+        rejected: {
+          type: "array",
+          items: {
+            type: "object",
+            required: ["issue", "reason"],
+            properties: { issue: { type: "string" }, reason: { type: "string" } },
+          },
+        },
+        newSteps: { type: "array", items: planStepSchema },
+      });
     default:
-      return { type: "object", required: ["outcome", "summary"], properties: { outcome, summary } };
+      return report([], {});
   }
 };
 
@@ -107,6 +103,7 @@ const checkoutRule = (record: RunRecord, checkout: RunCheckout | null): string =
   return [
     `## Checkout\nEvery role in this run works in one checkout: ${where(checkout)}. The other roles review it and the run's tests run in it, so work only there.`,
     "Do not create or move to another worktree, workspace or clone, do not switch branches, and do not commit or push.",
+    "If the task needs changes outside this checkout, do not plan or work around it: report it as your `blocker`, and the run stops for the user.",
     opensPullRequest
       ? "The run commits and opens the pull request at the end."
       : "The changes stay uncommitted for the user to review.",
@@ -252,6 +249,7 @@ export const reportDetails = (
   extra: { readonly planStep?: string; readonly testOutput?: string | null } = {},
 ): string | undefined => {
   const parts: Array<string> = [];
+  if (report.blocker) parts.push(`Blocker: ${report.blocker}`);
   if (extra.planStep !== undefined) parts.push(`Plan step ${extra.planStep}`);
   if (report.steps !== undefined && report.steps.length > 0) {
     parts.push(
