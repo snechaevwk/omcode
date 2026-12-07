@@ -169,27 +169,17 @@ const bugfix: AgentMode = {
   id: "bugfix",
   name: "Bugfix",
   description:
-    "The investigator finds the root cause, the architect plans a failing test and the fix, then the implementer fixes it and QA checks the fix.",
-  start: "investigate",
+    "The investigator finds the root cause and plans a failing test and the fix, then the implementer fixes it and QA checks the fix.",
+  start: "plan",
   steps: [
-    {
-      id: "investigate",
-      kind: "agent",
-      role: "investigator",
-      report: "custom",
-      outcomes: ["found", "unclear"],
-      prompt:
-        "Find the root cause of the bug, and reproduce it if you can. The architect plans the fix from your report's summary alone, so put in it the root cause, where it is (the repository and file:line), how to reproduce it, and your evidence. Report `found`, or `unclear` with what is still unknown and what would settle it.",
-      routes: { found: "plan", unclear: "end" },
-    },
     {
       id: "plan",
       kind: "agent",
-      role: "architect",
+      role: "investigator",
       report: "plan",
       approve: true,
       prompt:
-        "Plan the fix for the root cause the investigator found. The first plan step must add a test that fails because of the bug; later steps fix it so that test passes.",
+        "Find the root cause of the bug first, and reproduce it if you can. Start the plan's summary with the root cause, where it is (the repository and file:line) and your evidence. The first plan step must add a test that fails because of the bug; later steps fix it so that test passes. If the cause stays unclear, do not plan a guess: report what is still unknown and what would settle it as your blocker.",
       routes: { planned: "implement" },
     },
     {
@@ -211,7 +201,7 @@ const bugfix: AgentMode = {
     {
       id: "review",
       kind: "agent",
-      role: "architect",
+      role: "investigator",
       report: "triage",
       routes: { revise: "implement", proceed: "$return" },
     },
