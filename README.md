@@ -60,16 +60,19 @@ Built-in modes and roles added or changed in a newer version don't show up in a 
 
 - The mode's first role, usually the architect, works in your thread, so its plan lands where you can read it.
 - The other roles each get a thread of their own. These threads stay out of the sidebar. They are listed, with the one working now, in the thread details panel on the right, and open from there or from the run panel.
-- All roles change files in the run's checkouts, so tests and reviews see the work. That is your thread's checkout, unless the fix belongs in other repositories: then the role that writes the plan finds them, sets up a checkout in each the way your own agent rules say (for example a new worktree or workspace on a task branch), and the whole run works there. So a run started from a hub project can fix several repositories, with one pull request each. Roles are told not to switch branches, move to other checkouts or commit until the end: Team, Quick and Bugfix then commit, push and open a pull request in each checkout that changed, using the command line inside checkouts of other repositories, since the app's pull request tools only reach your thread's own. Where a pull request can't be opened, you get the pushed branch's link instead. To keep a run off your main checkout, start the thread in a new worktree.
-- When a role hits something no role in the run can get past, such as missing access or a decision only you can make, it reports a blocker and the run waits for you: answer it and redo the step, continue anyway, or abort.
+- All roles change files only in the run's checkouts, so tests and reviews see the work. They can read anything, but are told not to switch branches, move to other checkouts or commit. To keep a run off your main checkout, start the thread in a new worktree.
+- **Fixes in other repositories.** The run's checkout is your thread's own, unless the fix belongs somewhere else. Then the role that writes the plan finds the repositories, sets up a checkout in each the way your own agent rules say (for example a new worktree or workspace on a task branch), and lists them in the plan. The whole run works there: each plan step names its checkout, tests run in each one, and reviews look at all of them. So a thread in a hub project can fix several repositories without you opening a thread in each.
+- **Pull requests.** Team, Quick and Bugfix end by publishing: in each checkout that changed, the lead commits, pushes and opens a pull request. For other repositories it uses the command line inside that checkout (such as `gh pr create`), since the app's pull request tools only reach your thread's own branch. If a pull request can't be opened, you get the pushed branch's link and the reason instead. Investigate, Plan only and Review change nothing, so they never commit or publish.
+- When a role hits something no role in the run can get past, such as missing access or a decision only you can make, it reports a **blocker** and the run waits for you.
 - While the run goes on, your thread shows as **Working** in the sidebar, even when another role is doing the work.
 - Each step ends with a structured report, and what it reports picks the next step. For example, QA reporting `changes` sends the work back to the architect.
 - Runs keep going after OM Code restarts.
-- When a run finishes, the lead role writes the result in your thread: what was done, the files changed, test and review results, what is left open, and links to the role threads and any pull request. Modes whose every step ran in your thread, such as Investigate and Plan only, already end with their answer there.
+- When a run finishes, the lead role writes the result in your thread: what was done, the files changed in each checkout, test and review results, what is left open, and links to the pull requests or pushed branches and to the role threads. Modes whose every step ran in your thread, such as Investigate and Plan only, already end with their answer there.
 
 **Follow and steer a run.** A panel above the composer shows the run's tokens and time, draws the flow live, and lists the plan and every handoff. Click a step in the diagram, or a handoff row, to see what that step reported (the plan with its instructions, review issues, the architect's decisions, failing test output), with a link to that role's thread. When a run waits for you, the panel offers:
 
 - **Approve**, or **Redo** with a note, after a step that asks for approval.
+- **Answer and redo**, **Continue anyway** or **Abort** when a role reports a blocker. Your answer goes to the role, which does its step again.
 - **Continue anyway** when a loop limit stops a run that keeps bouncing between two steps.
 - **Retry step** after a failure.
 - **Abort** at any time.
@@ -88,6 +91,12 @@ Built-in modes and roles added or changed in a newer version don't show up in a 
 
 ![Run stats: tokens per role, cycles and retries](./fork/screenshots/agent-modes-stats.png)
 
+![A run waiting on a blocker: the repository isn't on this machine](./fork/screenshots/agent-modes-blocker.png)
+
+![A run started in one project that fixed a separate repository: the plan works in a worktree of that repository](./fork/screenshots/agent-modes-other-repository.png)
+
+![The result in the main thread after the pull request step: the pushed branch, and why no pull request could be opened](./fork/screenshots/agent-modes-pull-request.png)
+
 **Manage roles and modes** in **Settings → Agent modes**:
 
 - **Roles** — name, colour, instructions (added to every step the role does), model and effort (or the model picked for the thread), and permissions. One role can be used by any number of modes. A role that a mode uses can't be deleted.
@@ -95,7 +104,7 @@ Built-in modes and roles added or changed in a newer version don't show up in a 
 
 ![Settings → Agent modes](./fork/screenshots/agent-modes-settings.png)
 
-Roles can't be technically blocked from editing files. A read-only role (architect, QA, security) is asked not to in its instructions. Agent modes run on web and desktop; the mobile app doesn't have them yet.
+Roles can't be technically blocked from editing files. A read-only role (architect, investigator, QA, security) is asked not to in its instructions. Agent modes run on web and desktop; the mobile app doesn't have them yet.
 
 ## Running from source
 
