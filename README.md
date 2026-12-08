@@ -1,6 +1,6 @@
 # Oh My Code (OM Code)
 
-<!-- fork:begin — fork-only section. Upstream's README is not kept here; resolve sync conflicts in this file by keeping ours. -->
+<!-- fork:begin — fork-only section. Keep this README fork-specific during upstream syncs. -->
 
 > [!NOTE]
 > **OM Code is a personal fork of [T3 Code](https://github.com/pingdotgg/t3code)** by [pingdotgg](https://github.com/pingdotgg). It is not affiliated with or supported by the T3 Code team. Please don't report OM Code issues upstream.
@@ -27,7 +27,7 @@ OM Code is a GUI for the coding agents on your machine, with web, desktop, and m
 - **Project actions menu** — hover a sidebar project header and click **…** (or right-click it) to rename the project, copy its path, open its routines or settings, or remove it.
 - **Routines** — prompts that run on a schedule, per project (including **No project**). Click the calendar icon on a project header, choose **Routines…** from its menu, or run **Project routines** from the command palette to create, edit, pause, run, or delete them. The list shows each routine's next run and how its last run went. Each run starts a new thread under **Routines** inside the project; the group opens by itself while a run is still active. Routines are scheduled tasks, so they also appear in **Settings → Scheduled tasks**. They run only while OM Code is running: a daily or weekly run is skipped if the app was closed for more than 10 minutes past its time.
 - **Scheduled tasks shortcut** — a calendar icon next to Usage at the bottom of the sidebar opens **Settings → Scheduled tasks**; hover it to see each task's schedule and next run.
-- **Token usage and cost** — per-thread token usage and estimated cost.
+- **Token usage and cost** — per-thread token usage and estimated cost, including a configurable thread-row item on web and mobile.
 
 Everything else follows upstream.
 
@@ -37,8 +37,7 @@ Install and authenticate at least one provider first:
 
 - Codex: [Codex CLI](https://developers.openai.com/codex/cli), then `codex login`
 - Claude: [Claude Code](https://claude.com/product/claude-code), then `claude auth login`
-- Cursor: [Cursor CLI](https://cursor.com/cli), then `agent login`
-- Grok Build: [Grok Build CLI](https://x.ai/cli), then `grok login`
+- Grok Build: enable **Settings → Providers → Grok Build** and choose **Sign in**. It uses the bundled SDK (provider ID `cursor`), not the retired Grok CLI/ACP integration; no CLI is required ([setup guide](./docs/user/providers-grok.md)).
 - OpenCode: [OpenCode](https://opencode.ai), then `opencode auth login`
 - Antigravity: enable it in Settings, then use **Install Antigravity** and **Sign in with Google**
 - Kiro: [Kiro CLI](https://kiro.dev/docs/cli/), then `kiro-cli login` ([setup guide](./docs/user/providers-kiro.md))

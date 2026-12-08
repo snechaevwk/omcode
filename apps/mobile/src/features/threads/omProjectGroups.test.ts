@@ -1,4 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { omThreadStateOf } from "@t3tools/client-runtime/om-thread-states";
 import { describe, expect, it } from "vite-plus/test";
 
 import { groupActiveRowsByProject, type ThreadListV2ProjectGrouping } from "./omProjectGroups";
@@ -41,17 +42,28 @@ describe("groupActiveRowsByProject", () => {
     ]);
   });
 
-  it("hides collapsed rows but keeps the header with per-state counts", () => {
+  it.each([
+    { status: "approval", stateCounts: { approval: 1, input: 0, working: 0, failed: 0, ready: 1 } },
+    {
+      status: "connecting",
+      stateCounts: { approval: 0, input: 0, working: 1, failed: 0, ready: 1 },
+    },
+    {
+      status: "reconnecting",
+      stateCounts: { approval: 0, input: 0, working: 1, failed: 0, ready: 1 },
+    },
+    { status: "offline", stateCounts: { approval: 0, input: 0, working: 0, failed: 1, ready: 1 } },
+  ] as const)("keeps $status counts in a collapsed header", ({ status, stateCounts }) => {
     const result = groupActiveRowsByProject(
       [row("t1", "a"), row("t2", "a")],
       grouping(["group-a"]),
-      (thread) => (thread.id === "t1" ? "approval" : "ready"),
+      (thread) => omThreadStateOf(thread.id === "t1" ? status : "ready"),
     );
     expect(result).toEqual([
       expect.objectContaining({
         type: "v2-project-group",
         collapsed: true,
-        stateCounts: { approval: 1, input: 0, working: 0, failed: 0, ready: 1 },
+        stateCounts,
         showDivider: false,
       }),
     ]);
