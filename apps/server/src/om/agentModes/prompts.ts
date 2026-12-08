@@ -223,6 +223,8 @@ export const stepPrompt = (
     `You are the **${role.name}** in the "${run.mode.name}" agent mode. Roles hand work to each other through structured reports.`,
     `## Task\n${run.task}`,
     checkoutRule(record, step, thread),
+    // Without this the turn's output note ("a program reads the result") makes replies one line.
+    "## Your reply\nA program reads the report you submit, but a person reads this thread. Before you submit, write the report in your reply as Markdown so both say the same: the summary first, then every detail the report carries, such as the plan steps with their instructions, the issues with their evidence and locations, the requests you accepted and rejected with reasons, or your blocker.",
   );
   // The lead works in the user's own thread, where a step's reply reads like the outcome.
   if (stepOf(run.mode, run.mode.start)?.role === role.id) {

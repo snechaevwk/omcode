@@ -329,6 +329,7 @@ describe("step prompts", () => {
     expect(implement).toContain("do not commit or push");
     expect(implement).toContain("The run commits and opens the pull requests at the end.");
     expect(implement).not.toContain("Your reply is one step");
+    expect(implement).toContain("Before you submit, write the report in your reply");
     const plan = stepPrompt(recordFor(), step("plan"), BUILTIN_ROLES[0]!);
     expect(plan).toContain("The run's checkout is this thread's checkout, unless");
     expect(plan).toContain("prepare a checkout in each the way your own rules say");
