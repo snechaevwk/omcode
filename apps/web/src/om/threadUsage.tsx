@@ -11,7 +11,7 @@ import {
   threadUsageTotalTokens,
 } from "@t3tools/client-runtime/om-thread-usage";
 import { formatCount, formatTokens } from "@t3tools/shared/usageFormat";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
@@ -28,12 +28,12 @@ export function ThreadUsageInline(props: {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 font-mono tabular-nums text-muted-foreground",
+        "inline-block min-w-0 truncate font-mono text-xs tabular-nums text-muted-foreground",
         props.className,
       )}
     >
-      <span>{formatTokens(threadUsageTotalTokens(usage))}</span>
-      {cost ? <span className="text-foreground/70">{cost}</span> : null}
+      {formatTokens(threadUsageTotalTokens(usage))}
+      {cost ? ` ${cost}` : ""}
     </span>
   );
 }
@@ -44,12 +44,12 @@ export function ThreadUsageBreakdown(props: { usage: ThreadUsageSummary }) {
   const { usage } = props;
   const cost = formatEstimatedCost(usage);
   const rows: Array<readonly [string, string]> = [
-    [gt("Input"), formatCount(usage.inputTokens)],
-    [gt("  cached"), formatCount(usage.cachedInputTokens)],
-    [gt("Output"), formatCount(usage.outputTokens)],
-    [gt("  reasoning"), formatCount(usage.reasoningTokens)],
-    [gt("Turns"), formatCount(usage.turns)],
-    [gt("Est. cost"), cost ?? gt("unpriced")],
+    [gt`Input`, formatCount(usage.inputTokens)],
+    [gt`  cached`, formatCount(usage.cachedInputTokens)],
+    [gt`Output`, formatCount(usage.outputTokens)],
+    [gt`  reasoning`, formatCount(usage.reasoningTokens)],
+    [gt`Turns`, formatCount(usage.turns)],
+    [gt`Est. cost`, cost ?? gt`unpriced`],
   ];
   return (
     <div className="grid gap-1 font-mono text-xs">
@@ -64,7 +64,7 @@ export function ThreadUsageBreakdown(props: { usage: ThreadUsageSummary }) {
       <p className="max-w-56 font-sans text-muted-foreground">
         <T>API-equivalent estimate from model rates. Subscription plans bill separately.</T>
         {usage.unpricedTurns > 0
-          ? ` ${gt("{count, plural, one {{count} turn used a model without a known rate.} other {{count} turns used a model without a known rate.}}", { count: usage.unpricedTurns })}`
+          ? ` ${gt`${plural({ count: usage.unpricedTurns }, { one: part`${{ count: usage.unpricedTurns }} turn used a model without a known rate.`, other: part`${{ count: usage.unpricedTurns }} turns used a model without a known rate.` })}`}`
           : ""}
       </p>
     </div>
@@ -83,7 +83,7 @@ export function ThreadUsageHeaderChip(props: { environmentId: EnvironmentId; thr
         render={
           <span
             role="status"
-            aria-label={gt("Token usage")}
+            aria-label={gt`Token usage`}
             className="hidden shrink-0 cursor-default items-center rounded-sm border border-border px-1.5 py-0.5 text-xs sm:inline-flex"
           />
         }

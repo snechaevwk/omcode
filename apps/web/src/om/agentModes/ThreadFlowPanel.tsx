@@ -83,16 +83,16 @@ function RunPanel({
   const step = run.mode.steps.find((candidate) => candidate.id === run.current);
   const role = run.roles.find((candidate) => candidate.id === step?.role);
   const statusText: Record<AgentModeRun["status"], string> = {
-    running: gt("Running"),
+    running: gt`Running`,
     waiting:
       run.waiting === "approval"
-        ? gt("Waiting for your approval")
+        ? gt`Waiting for your approval`
         : run.waiting === "blocker"
-          ? gt("Blocked: needs you")
-          : gt("Stopped at a limit"),
-    completed: gt("Finished"),
-    failed: gt("Failed"),
-    cancelled: gt("Aborted"),
+          ? gt`Blocked: needs you`
+          : gt`Stopped at a limit`,
+    completed: gt`Finished`,
+    failed: gt`Failed`,
+    cancelled: gt`Aborted`,
   };
   const act = async (action: AgentModesControlInput["action"]) => {
     setBusy(true);
@@ -114,7 +114,7 @@ function RunPanel({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not update the run"),
+          title: gt`Could not update the run`,
           description: failure instanceof Error ? failure.message : String(failure),
         }),
       );
@@ -260,7 +260,7 @@ function RunPanel({
                   <Input
                     size="compact"
                     className="min-w-40 flex-1"
-                    placeholder={gt("What should change? (for Redo)")}
+                    placeholder={gt`What should change? (for Redo)`}
                     value={note}
                     onChange={(event) => setNote(event.target.value)}
                   />
@@ -278,7 +278,7 @@ function RunPanel({
                   <Input
                     size="compact"
                     className="min-w-40 flex-1"
-                    placeholder={gt("Your answer to the blocker")}
+                    placeholder={gt`Your answer to the blocker`}
                     value={note}
                     onChange={(event) => setNote(event.target.value)}
                   />
@@ -385,7 +385,7 @@ function HandoffRow({
               className="cursor-pointer text-primary underline-offset-2 hover:underline"
               onClick={onOpenThread}
             >
-              {gt("Open the {role} thread", { role: entry.by })}
+              {gt`Open the ${{ role: entry.by }} thread`}
             </button>
           )}
         </div>
@@ -414,45 +414,39 @@ function RunStats({
   const cost = total === null ? null : formatEstimatedCost(total);
   return (
     <div className="space-y-1.5 text-xs">
-      <SectionTitle>{gt("Stats")}</SectionTitle>
+      <SectionTitle>{gt`Stats`}</SectionTitle>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
-        <Stat label={gt("Tokens")}>
+        <Stat label={gt`Tokens`}>
           {total === null
             ? "–"
             : `${formatTokens(threadUsageTotalTokens(total))}${cost === null ? "" : ` ${cost}`}`}
         </Stat>
-        <Stat label={active ? gt("Running for") : gt("Took")}>
+        <Stat label={active ? gt`Running for` : gt`Took`}>
           <RunElapsed environmentId={environmentId} run={run} />
         </Stat>
-        <Stat label={gt("Steps run")}>{String(run.history.length)}</Stat>
-        <Stat label={gt("Cycles")}>{String(cycleTotal)}</Stat>
-        <Stat label={gt("Retries")}>{String(retries)}</Stat>
-        <Stat label={gt("Redos")}>{String(counters.redos)}</Stat>
-        <Stat label={gt("Limit overrides")}>{String(counters.limitOverrides)}</Stat>
+        <Stat label={gt`Steps run`}>{String(run.history.length)}</Stat>
+        <Stat label={gt`Cycles`}>{String(cycleTotal)}</Stat>
+        <Stat label={gt`Retries`}>{String(retries)}</Stat>
+        <Stat label={gt`Redos`}>{String(counters.redos)}</Stat>
+        <Stat label={gt`Limit overrides`}>{String(counters.limitOverrides)}</Stat>
       </dl>
       {total !== null ? (
         <p className="text-muted-foreground">
-          {gt("In {input} · out {output} tokens", {
-            input: formatTokens(total.inputTokens),
-            output: formatTokens(total.outputTokens),
-          })}
+          {gt`In ${{ input: formatTokens(total.inputTokens) }} · out ${{ output: formatTokens(total.outputTokens) }} tokens`}
         </p>
       ) : null}
       {cycleTotal > 0 ? (
         <p className="text-muted-foreground">
-          {gt("Sent back: {cycles}", {
+          {gt`Sent back: ${{
             cycles: cycles
               .map(([edge, count]) => `${edge.replace("->", " → ")} ×${count}`)
               .join(", "),
-          })}
+          }}`}
         </p>
       ) : null}
       {retries > 0 ? (
         <p className="text-muted-foreground">
-          {gt("Retries: {reports} asked again for a report, {steps} failed steps tried again", {
-            reports: counters.reportRetries,
-            steps: counters.stepRetries,
-          })}
+          {gt`Retries: ${{ reports: counters.reportRetries }} asked again for a report, ${{ steps: counters.stepRetries }} failed steps tried again`}
         </p>
       ) : null}
       {usage !== null && usage.roles.length > 0 ? (

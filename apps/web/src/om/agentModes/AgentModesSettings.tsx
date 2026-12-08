@@ -78,7 +78,7 @@ export function AgentModesSettings() {
     return (
       <SettingsPageContainer>
         <p className="px-4 text-sm text-muted-foreground">
-          {query.error ?? gt("Loading agent modes…")}
+          {query.error ?? gt`Loading agent modes…`}
         </p>
       </SettingsPageContainer>
     );
@@ -107,7 +107,7 @@ export function AgentModesSettings() {
     <SettingsPageContainer>
       <SettingsSection
         id="agent-modes"
-        title={gt("Modes")}
+        title={gt`Modes`}
         variant="plain"
         headerAction={
           <Button
@@ -151,20 +151,20 @@ export function AgentModesSettings() {
                       mode: {
                         ...mode,
                         id: slugify(`${mode.id}-copy`, modeIds),
-                        name: gt("{name} copy", { name: mode.name }),
+                        name: gt`${{ name: mode.name }} copy`,
                       },
                     })
                   }
                   onDelete={async () => {
                     const confirmed = await requestConfirmDialog(
-                      gt('Delete mode "{name}"?', { name: mode.name }),
+                      gt`Delete mode "${{ name: mode.name }}"?`,
                       {
                         variant: "destructive",
                       },
                     );
                     if (confirmed !== true) return;
                     report(
-                      gt("Could not delete mode"),
+                      gt`Could not delete mode`,
                       await deleteMode({ environmentId, input: { id: mode.id } }),
                     );
                   }}
@@ -178,7 +178,7 @@ export function AgentModesSettings() {
 
       <SettingsSection
         id="agent-roles"
-        title={gt("Roles")}
+        title={gt`Roles`}
         variant="plain"
         headerAction={
           <Button
@@ -217,10 +217,10 @@ export function AgentModesSettings() {
                 </span>
                 <span className="hidden w-28 text-right text-xs text-muted-foreground sm:inline">
                   {users.length === 0
-                    ? gt("Not used")
+                    ? gt`Not used`
                     : users.length === 1
-                      ? gt("Used by 1 mode")
-                      : gt("Used by {count} modes", { count: users.length })}
+                      ? gt`Used by 1 mode`
+                      : gt`Used by ${{ count: users.length }} modes`}
                 </span>
                 <ItemMenu
                   disabled={!canEdit}
@@ -231,21 +231,21 @@ export function AgentModesSettings() {
                       role: {
                         ...role,
                         id: slugify(`${role.id}-copy`, roleIds),
-                        name: gt("{name} copy", { name: role.name }),
+                        name: gt`${{ name: role.name }} copy`,
                       },
                     })
                   }
                   deleteDisabled={users.length > 0}
                   onDelete={async () => {
                     const confirmed = await requestConfirmDialog(
-                      gt('Delete role "{name}"?', { name: role.name }),
+                      gt`Delete role "${{ name: role.name }}"?`,
                       {
                         variant: "destructive",
                       },
                     );
                     if (confirmed !== true) return;
                     report(
-                      gt("Could not delete role"),
+                      gt`Could not delete role`,
                       await deleteRole({ environmentId, input: { id: role.id } }),
                     );
                   }}
@@ -261,13 +261,12 @@ export function AgentModesSettings() {
             disabled={!canEdit}
             onClick={async () => {
               const confirmed = await requestConfirmDialog(
-                gt(
-                  "Restore the built-in roles and modes?\nYour edits to them are replaced. Roles and modes you made stay.",
-                ),
+                gt`Restore the built-in roles and modes?
+Your edits to them are replaced. Roles and modes you made stay.`,
               );
               if (confirmed !== true) return;
               report(
-                gt("Could not restore built-ins"),
+                gt`Could not restore built-ins`,
                 await resetBuiltins({ environmentId, input: {} }),
               );
             }}
@@ -285,7 +284,7 @@ export function AgentModesSettings() {
           isNew={editing.role === null || !roleIds.has(editing.role.id)}
           takenIds={roleIds}
           onSave={async (role) =>
-            report(gt("Could not save role"), await saveRole({ environmentId, input: { role } }))
+            report(gt`Could not save role`, await saveRole({ environmentId, input: { role } }))
           }
           onClose={() => setEditing(null)}
         />
@@ -297,7 +296,7 @@ export function AgentModesSettings() {
           roles={document.roles}
           takenIds={modeIds}
           onSave={async (mode) =>
-            report(gt("Could not save mode"), await saveMode({ environmentId, input: { mode } }))
+            report(gt`Could not save mode`, await saveMode({ environmentId, input: { mode } }))
           }
           onClose={() => setEditing(null)}
         />
@@ -324,7 +323,7 @@ function ItemMenu({
     <Menu>
       <MenuTrigger
         render={
-          <Button variant="ghost" size="icon-sm" aria-label={gt("Actions")} disabled={disabled} />
+          <Button variant="ghost" size="icon-sm" aria-label={gt`Actions`} disabled={disabled} />
         }
       >
         <MoreHorizontalIcon />

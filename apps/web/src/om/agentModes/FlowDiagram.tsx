@@ -119,7 +119,7 @@ export function FlowDiagram({
                 style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
               >
                 <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                  {gt("End")}
+                  {gt`End`}
                 </span>
               </div>
             );
@@ -151,19 +151,19 @@ export function FlowDiagram({
                 {step.foreach === true ? (
                   <RepeatIcon
                     className="size-3 shrink-0 text-muted-foreground"
-                    aria-label={gt("Repeats per plan step")}
+                    aria-label={gt`Repeats per plan step`}
                   />
                 ) : null}
                 {step.approve === true ? (
                   <HandIcon
                     className="size-3 shrink-0 text-muted-foreground"
-                    aria-label={gt("Waits for your approval")}
+                    aria-label={gt`Waits for your approval`}
                   />
                 ) : null}
                 {layout.returns.has(step.id) ? (
                   <CornerUpLeftIcon
                     className="size-3 shrink-0 text-muted-foreground"
-                    aria-label={gt("Can return to the sender")}
+                    aria-label={gt`Can return to the sender`}
                   />
                 ) : null}
                 {state === "done" && run !== null ? (
@@ -188,14 +188,14 @@ export function FlowDiagram({
 function stepTitle(
   step: AgentModeStep,
   role: AgentRole | undefined,
-  gt: (text: string) => string,
+  gt: ReturnType<typeof useGT>,
   compact: boolean,
 ) {
   if (step.kind === "action")
     return step.action === "open_pr"
       ? compact
-        ? gt("Open PR")
-        : gt("Open pull request")
-      : gt("Run tests");
-  return role?.name ?? gt("No role");
+        ? gt`Open PR`
+        : gt`Open pull request`
+      : gt`Run tests`;
+  return role?.name ?? gt`No role`;
 }

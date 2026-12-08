@@ -63,7 +63,7 @@ function RunThreads({
   return (
     <ThreadDetailsSection
       headingId="thread-details-agent-run-heading"
-      title={gt("Agent mode · {mode}", { mode: run.mode.name })}
+      title={gt`Agent mode · ${{ mode: run.mode.name }}`}
     >
       <ul className="m-0 flex list-none flex-col p-0">
         {rows.map(([roleId, roleThreadId]) => {
@@ -101,19 +101,17 @@ function RunThreads({
                   {role?.name ?? roleId}
                   {roleThreadId === run.runId ? (
                     <span className="ml-1.5 font-normal text-muted-foreground">
-                      {gt("main", { $context: "agent mode: the thread the run started in" })}
+                      {gt({ context: "agent mode: the thread the run started in" })`main`}
                     </span>
                   ) : null}
                 </span>
                 {workingThread === roleThreadId ? (
                   <span className="flex shrink-0 items-center gap-1 text-xs text-info-foreground">
                     <Spinner size="xs" />
-                    {gt("Working", { $context: "thread status" })}
+                    {gt({ context: "thread status" })`Working`}
                   </span>
                 ) : needsYou ? (
-                  <span className="shrink-0 text-xs text-warning-foreground">
-                    {gt("Needs you")}
-                  </span>
+                  <span className="shrink-0 text-xs text-warning-foreground">{gt`Needs you`}</span>
                 ) : roleUsage ? (
                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                     {formatThreadUsageInline(roleUsage)}
@@ -131,7 +129,7 @@ function RunThreads({
             )}
           >
             <Spinner size="xs" />
-            {gt("Running tests")}
+            {gt`Running tests`}
           </li>
         ) : null}
       </ul>

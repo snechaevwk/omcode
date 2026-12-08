@@ -43,22 +43,22 @@ export function AgentModePicker({
           chooseAgentMode(draftId, value === null || value === SOLO ? null : value)
         }
       >
-        <SelectTrigger size="sm" className="w-auto min-w-36" aria-label={gt("Agent mode")}>
+        <SelectTrigger size="sm" className="w-auto min-w-36" aria-label={gt`Agent mode`}>
           <SelectValue>
             {(value: string | null) =>
               value === SOLO || value === null
-                ? gt("Solo agent")
+                ? gt`Solo agent`
                 : (document.modes.find((candidate) => candidate.id === value)?.name ??
-                  gt("Solo agent"))
+                  gt`Solo agent`)
             }
           </SelectValue>
         </SelectTrigger>
         <SelectPopup alignItemWithTrigger={false}>
           <SelectItem hideIndicator value={SOLO}>
             <span className="flex flex-col">
-              <span>{gt("Solo agent")}</span>
+              <span>{gt`Solo agent`}</span>
               <span className="text-xs text-muted-foreground">
-                {gt("One agent, the model picked below")}
+                {gt`One agent, the model picked below`}
               </span>
             </span>
           </SelectItem>

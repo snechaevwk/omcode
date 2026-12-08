@@ -197,7 +197,7 @@ export function ModeEditorDialog({
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogPopup className="max-w-5xl">
         <DialogHeader>
-          <DialogTitle>{isNew ? gt("New mode") : gt("Edit mode")}</DialogTitle>
+          <DialogTitle>{isNew ? gt`New mode` : gt`Edit mode`}</DialogTitle>
           <DialogDescription>
             <T>
               Each step is done by a role or by a built-in action. What a step reports picks the
@@ -209,19 +209,19 @@ export function ModeEditorDialog({
         <DialogPanel>
           <div className="space-y-5">
             <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
-              <Field label={gt("Name")} htmlFor="om-mode-name">
+              <Field label={gt`Name`} htmlFor="om-mode-name">
                 <Input
                   id="om-mode-name"
                   value={draft.name}
-                  placeholder={gt("Team")}
+                  placeholder={gt`Team`}
                   onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                 />
               </Field>
-              <Field label={gt("Description")} htmlFor="om-mode-description">
+              <Field label={gt`Description`} htmlFor="om-mode-description">
                 <Input
                   id="om-mode-description"
                   value={draft.description}
-                  placeholder={gt("Plan, implement, test, review")}
+                  placeholder={gt`Plan, implement, test, review`}
                   onChange={(event) => setDraft({ ...draft, description: event.target.value })}
                 />
               </Field>
@@ -240,15 +240,15 @@ export function ModeEditorDialog({
             </div>
 
             <div className="flex flex-wrap items-end gap-3">
-              <Field label={gt("Starts with")}>
+              <Field label={gt`Starts with`}>
                 <StepSelect
                   value={draft.start}
                   steps={draft.steps.filter((step) => step.kind === "agent")}
                   onChange={(start) => setDraft({ ...draft, start })}
-                  ariaLabel={gt("Start step")}
+                  ariaLabel={gt`Start step`}
                 />
               </Field>
-              <Field label={gt("Max handoffs")} hint={gt("whole run")}>
+              <Field label={gt`Max handoffs`} hint={gt`whole run`}>
                 <Input
                   type="number"
                   min={1}
@@ -325,9 +325,9 @@ export function ModeEditorDialog({
         <DialogFooter>
           <span className="mr-auto self-center text-xs text-muted-foreground">
             {problems.length > 0
-              ? gt("Fix {count} problems to save", { count: problems.length })
+              ? gt`Fix ${{ count: problems.length }} problems to save`
               : nameMissing
-                ? gt("Give the mode a name to save")
+                ? gt`Give the mode a name to save`
                 : null}
           </span>
           <DialogClose render={<Button variant="outline" size="sm" />}>
@@ -414,10 +414,8 @@ function StepCard({
     (candidate) => candidate.id !== step.id || step.foreach !== true,
   );
   const routeExtras = [
-    { value: AGENT_ROUTE_END, label: gt("End") },
-    ...(step.report === "triage"
-      ? [{ value: AGENT_ROUTE_RETURN, label: gt("Back to sender") }]
-      : []),
+    { value: AGENT_ROUTE_END, label: gt`End` },
+    ...(step.report === "triage" ? [{ value: AGENT_ROUTE_RETURN, label: gt`Back to sender` }] : []),
   ];
   return (
     <section
@@ -439,7 +437,7 @@ function StepCard({
       />
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          aria-label={gt("Step id")}
+          aria-label={gt`Step id`}
           size="compact"
           className="w-32"
           value={idText}
@@ -457,10 +455,10 @@ function StepCard({
                 onChange((current) => ({ ...current, role: value ?? undefined }))
               }
             >
-              <SelectTrigger size="sm" className="w-44" aria-label={gt("Role")}>
+              <SelectTrigger size="sm" className="w-44" aria-label={gt`Role`}>
                 <SelectValue>
                   {(value: string | null) =>
-                    roles.find((entry) => entry.id === value)?.name ?? gt("Pick a role")
+                    roles.find((entry) => entry.id === value)?.name ?? gt`Pick a role`
                   }
                 </SelectValue>
               </SelectTrigger>
@@ -481,10 +479,10 @@ function StepCard({
                 }))
               }
             >
-              <SelectTrigger size="sm" className="w-56" aria-label={gt("Reports")}>
+              <SelectTrigger size="sm" className="w-56" aria-label={gt`Reports`}>
                 <SelectValue>
                   {(value: AgentReportKind | null) =>
-                    value === null ? gt("Reports…") : m(REPORT_LABELS[value])
+                    value === null ? gt`Reports…` : m(REPORT_LABELS[value])
                   }
                 </SelectValue>
               </SelectTrigger>
@@ -499,14 +497,14 @@ function StepCard({
           </>
         ) : (
           <span className="text-sm font-medium">
-            {step.action === "open_pr" ? gt("Open pull request") : gt("Run tests")}
+            {step.action === "open_pr" ? gt`Open pull request` : gt`Run tests`}
           </span>
         )}
         <Button
           variant="ghost"
           size="icon-sm"
           className="ml-auto"
-          aria-label={gt("Remove step")}
+          aria-label={gt`Remove step`}
           onClick={onRemove}
         >
           <Trash2Icon />
@@ -515,9 +513,9 @@ function StepCard({
 
       {step.report === "custom" ? (
         <Input
-          aria-label={gt("Outcomes")}
+          aria-label={gt`Outcomes`}
           size="compact"
-          placeholder={gt("Outcomes, comma separated: updated, not-needed")}
+          placeholder={gt`Outcomes, comma separated: updated, not-needed`}
           defaultValue={(step.outcomes ?? []).join(", ")}
           onBlur={(event) =>
             onChange((current) => ({
@@ -577,7 +575,7 @@ function StepCard({
                   value={target}
                   steps={targets}
                   extra={routeExtras}
-                  ariaLabel={gt("Where {outcome} goes", { outcome })}
+                  ariaLabel={gt`Where ${{ outcome }} goes`}
                   onChange={(next) =>
                     onChange((current) => ({
                       ...current,
@@ -615,9 +613,9 @@ function StepCard({
 
       {step.kind === "agent" ? (
         <Textarea
-          aria-label={gt("Extra instructions for this step")}
+          aria-label={gt`Extra instructions for this step`}
           size="sm"
-          placeholder={gt("Extra instructions for this step (optional)")}
+          placeholder={gt`Extra instructions for this step (optional)`}
           value={step.prompt ?? ""}
           onChange={(event) =>
             onChange((current) => ({
@@ -628,9 +626,9 @@ function StepCard({
         />
       ) : step.action === "run_tests" ? (
         <Input
-          aria-label={gt("Test command")}
+          aria-label={gt`Test command`}
           size="compact"
-          placeholder={gt("Test command (default: the one the plan names)")}
+          placeholder={gt`Test command (default: the one the plan names)`}
           value={step.command ?? ""}
           onChange={(event) =>
             onChange((current) => ({

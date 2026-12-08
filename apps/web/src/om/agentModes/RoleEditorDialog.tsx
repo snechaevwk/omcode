@@ -7,7 +7,7 @@ import {
   RuntimeMode,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";
 
 import { ProviderModelPicker } from "~/components/chat/ProviderModelPicker";
@@ -43,10 +43,10 @@ import { Field } from "./Field";
 
 const ROLE_COLORS = ["#7c6cf2", "#2f9e72", "#d9822b", "#d64545", "#2b8fd9", "#c04fbf", "#8a8f98"];
 
-const RUNTIME_MODE_LABELS: Record<RuntimeMode, string> = {
+const RUNTIME_MODE_LABELS: Record<RuntimeMode, string | Msg> = {
   "approval-required": msg("Ask before acting"),
   "auto-accept-edits": msg("Accept edits"),
-  auto: msg("Auto", { $context: "permission mode" }),
+  auto: msg({ context: "permission mode" })`Auto`,
   "full-access": msg("Full access"),
 };
 
@@ -128,7 +128,7 @@ export function RoleEditorDialog({
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogPopup className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>{isNew ? gt("New role") : gt("Edit role")}</DialogTitle>
+          <DialogTitle>{isNew ? gt`New role` : gt`Edit role`}</DialogTitle>
           <DialogDescription>
             <T>
               A role is a team member you can put into any mode: what it is told and which model it
@@ -140,16 +140,16 @@ export function RoleEditorDialog({
           <div className="space-y-4">
             <div className="flex gap-3">
               <div className="flex-1">
-                <Field label={gt("Name")} htmlFor="om-role-name">
+                <Field label={gt`Name`} htmlFor="om-role-name">
                   <Input
                     id="om-role-name"
                     value={draft.name}
-                    placeholder={gt("Architect")}
+                    placeholder={gt`Architect`}
                     onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                   />
                 </Field>
               </div>
-              <Field label={gt("Colour")}>
+              <Field label={gt`Colour`}>
                 <div className="flex h-9 items-center gap-1">
                   {ROLE_COLORS.map((color) => (
                     <button
@@ -165,15 +165,15 @@ export function RoleEditorDialog({
                 </div>
               </Field>
             </div>
-            <Field label={gt("Description")} htmlFor="om-role-description">
+            <Field label={gt`Description`} htmlFor="om-role-description">
               <Input
                 id="om-role-description"
                 value={draft.description}
-                placeholder={gt("Plans the change and reviews requests")}
+                placeholder={gt`Plans the change and reviews requests`}
                 onChange={(event) => setDraft({ ...draft, description: event.target.value })}
               />
             </Field>
-            <Field label={gt("Model")}>
+            <Field label={gt`Model`}>
               <div className="space-y-2">
                 <label className="flex items-center gap-2 text-sm">
                   <Switch
@@ -222,7 +222,7 @@ export function RoleEditorDialog({
                 ) : null}
               </div>
             </Field>
-            <Field label={gt("Permissions")}>
+            <Field label={gt`Permissions`}>
               <Select
                 value={draft.runtimeMode ?? "thread"}
                 onValueChange={(value) =>
@@ -233,18 +233,18 @@ export function RoleEditorDialog({
                   })
                 }
               >
-                <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={gt("Permissions")}>
+                <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={gt`Permissions`}>
                   <SelectValue>
                     {(value: string | null) =>
                       value === "thread" || value === null
-                        ? gt("Same as the thread")
+                        ? gt`Same as the thread`
                         : m(RUNTIME_MODE_LABELS[value as RuntimeMode])
                     }
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup alignItemWithTrigger={false}>
                   <SelectItem hideIndicator value="thread">
-                    {gt("Same as the thread")}
+                    {gt`Same as the thread`}
                   </SelectItem>
                   {RuntimeMode.literals.map((mode) => (
                     <SelectItem key={mode} hideIndicator value={mode}>
@@ -255,15 +255,15 @@ export function RoleEditorDialog({
               </Select>
             </Field>
             <Field
-              label={gt("Instructions")}
+              label={gt`Instructions`}
               htmlFor="om-role-instructions"
-              hint={gt("Prepended to every step this role does")}
+              hint={gt`Prepended to every step this role does`}
             >
               <Textarea
                 id="om-role-instructions"
                 className="max-h-72 min-h-32 overflow-y-auto"
                 value={draft.instructions}
-                placeholder={gt("You are the reviewer of a small software team…")}
+                placeholder={gt`You are the reviewer of a small software team…`}
                 onChange={(event) => setDraft({ ...draft, instructions: event.target.value })}
               />
             </Field>

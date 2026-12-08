@@ -46,13 +46,13 @@ export function useProjectGroupCommands() {
   const renameGroup = async (group: ProjectGroup, nextTitle: string, wasEdited: boolean) => {
     const title = nextTitle.trim();
     if (!title) {
-      toastManager.add({ type: "warning", title: gt("Project title cannot be empty") });
+      toastManager.add({ type: "warning", title: gt`Project title cannot be empty` });
       return;
     }
     if (!projectGroupTitleNeedsUpdate(group.memberProjects, title, wasEdited)) {
       return;
     }
-    await updateAllMembers(group, { title }, gt("Failed to rename project"));
+    await updateAllMembers(group, { title }, gt`Failed to rename project`);
   };
 
   /**
@@ -65,7 +65,7 @@ export function useProjectGroupCommands() {
     members: ReadonlyArray<SidebarProjectGroupMember>,
     hasOtherMembers: boolean,
   ): Promise<boolean> => {
-    if (checkProjectAccess(members, gt("Failed to remove project"))) return false;
+    if (checkProjectAccess(members, gt`Failed to remove project`)) return false;
     const api = readLocalApi();
     if (!api) return false;
 
@@ -85,11 +85,11 @@ export function useProjectGroupCommands() {
       api.dialogs.confirm(confirmationMessage, { variant: "destructive" }),
     );
     if (confirmed._tag === "Failure" || !confirmed.value) return false;
-    if (checkProjectAccess(members, gt("Failed to remove project"))) return false;
+    if (checkProjectAccess(members, gt`Failed to remove project`)) return false;
 
     const draftStore = useComposerDraftStore.getState();
     for (const member of members) {
-      if (checkProjectAccess([member], gt("Failed to remove project"))) return false;
+      if (checkProjectAccess([member], gt`Failed to remove project`)) return false;
       const memberThreads = projectThreads.filter(
         (thread) => thread.environmentId === member.environmentId && thread.projectId === member.id,
       );
@@ -104,7 +104,7 @@ export function useProjectGroupCommands() {
         () => undefined,
       );
       if (result._tag === "Failure") {
-        reportProjectFailure(gt('Failed to remove "{title}"', { title: member.title }), result);
+        reportProjectFailure(gt`Failed to remove "${{ title: member.title }}"`, result);
         return false;
       }
       const projectRef = scopeProjectRef(member.environmentId, member.id);

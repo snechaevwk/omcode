@@ -1,11 +1,11 @@
 import type { AgentReportKind, ModelSelection } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, type useGT } from "gt-react";
 
-type Translate = (text: string) => string;
+type Translate = ReturnType<typeof useGT>;
 
 /** The model a role runs, as a short chip text. */
 export function modelLabel(model: ModelSelection | null, gt: Translate): string {
-  if (model === null) return gt("Thread model");
+  if (model === null) return gt`Thread model`;
   const effort = model.options?.find(
     (option) => option.id === "effort" || option.id === "reasoningEffort",
   );
