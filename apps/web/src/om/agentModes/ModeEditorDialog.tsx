@@ -6,6 +6,7 @@ import {
   type AgentReportKind,
   type AgentRole,
   agentStepOutcomes,
+  type EnvironmentId,
   validateAgentMode,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
@@ -51,6 +52,7 @@ const REPORT_KINDS: ReadonlyArray<AgentReportKind> = [
 ];
 
 export function ModeEditorDialog({
+  environmentId,
   mode,
   isNew,
   roles,
@@ -58,6 +60,7 @@ export function ModeEditorDialog({
   onSave,
   onClose,
 }: {
+  readonly environmentId: EnvironmentId;
   readonly mode: AgentMode | null;
   readonly isNew: boolean;
   readonly roles: ReadonlyArray<AgentRole>;
@@ -229,6 +232,7 @@ export function ModeEditorDialog({
 
             <div className="rounded-lg border border-border bg-muted/30 p-2">
               <FlowDiagram
+                environmentId={environmentId}
                 mode={draft}
                 roles={roles}
                 selectedStep={selected}

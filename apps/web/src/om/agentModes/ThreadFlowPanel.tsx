@@ -154,6 +154,7 @@ function RunPanel({
         // Capped, so a long report scrolls here and the thread above stays in view.
         <div className="max-h-[45dvh] space-y-3 overflow-y-auto overscroll-contain border-t border-border px-3 pt-2 pb-3">
           <FlowDiagram
+            environmentId={environmentId}
             mode={run.mode}
             roles={run.roles}
             run={run}

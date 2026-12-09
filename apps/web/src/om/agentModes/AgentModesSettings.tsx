@@ -170,7 +170,12 @@ export function AgentModesSettings() {
                   }}
                 />
               </div>
-              <FlowDiagram mode={mode} roles={document.roles} size="compact" />
+              <FlowDiagram
+                environmentId={environmentId}
+                mode={mode}
+                roles={document.roles}
+                size="compact"
+              />
             </div>
           ))}
         </div>
@@ -291,6 +296,7 @@ Your edits to them are replaced. Roles and modes you made stay.`,
       ) : null}
       {editing?.kind === "mode" ? (
         <ModeEditorDialog
+          environmentId={environmentId}
           mode={editing.mode}
           isNew={editing.mode === null || !modeIds.has(editing.mode.id)}
           roles={document.roles}

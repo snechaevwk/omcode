@@ -1,13 +1,20 @@
 // A mode drawn as its flow: steps as cards, routes as arrows labelled with the outcome that takes
 // them. With a run, each step shows where the run is and each loop counts against its limit.
-import type { AgentMode, AgentModeRun, AgentModeStep, AgentRole } from "@t3tools/contracts";
+import type {
+  AgentMode,
+  AgentModeRun,
+  AgentModeStep,
+  AgentRole,
+  EnvironmentId,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { CheckIcon, CornerUpLeftIcon, HandIcon, RepeatIcon } from "lucide-react";
 
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 
 import { END_ID, type FlowSize, layoutFlow } from "./flowLayout";
-import { modelLabel } from "./labels";
+import { useModelNames } from "./modelNames";
 
 type StepState = "pending" | "running" | "done" | "waiting" | "failed";
 
@@ -39,6 +46,7 @@ const STATE_RING: Record<StepState, string> = {
 };
 
 export function FlowDiagram({
+  environmentId,
   mode,
   roles,
   run = null,
@@ -47,6 +55,7 @@ export function FlowDiagram({
   size = "regular",
   className,
 }: {
+  readonly environmentId: EnvironmentId;
   readonly mode: AgentMode;
   readonly roles: ReadonlyArray<AgentRole>;
   readonly run?: AgentModeRun | null;
@@ -56,6 +65,7 @@ export function FlowDiagram({
   readonly className?: string;
 }) {
   const gt = useGT();
+  const modelNames = useModelNames(environmentId);
   const roleOf = (step: AgentModeStep) =>
     step.kind === "agent" ? roles.find((candidate) => candidate.id === step.role) : undefined;
   const layout = layoutFlow(
@@ -133,14 +143,17 @@ export function FlowDiagram({
           const step = mode.steps.find((candidate) => candidate.id === node.id);
           if (step === undefined) return null;
           const role = roleOf(step);
-          const model = role?.model ?? null;
+          const model = role?.model == null ? null : modelNames(role.model);
           const state = states.get(step.id) ?? "pending";
+          // A disabled button swallows the hover the model tooltip needs, so a card nobody can
+          // click is a plain box.
+          const Card = onSelectStep === undefined ? "div" : "button";
           return (
-            <button
+            <Card
               key={node.id}
-              type="button"
-              disabled={onSelectStep === undefined}
-              onClick={() => onSelectStep?.(step.id)}
+              {...(onSelectStep === undefined
+                ? {}
+                : { type: "button" as const, onClick: () => onSelectStep(step.id) })}
               className={cn(
                 "absolute flex flex-col justify-center gap-0.5 overflow-hidden rounded-md border border-border bg-card py-1.5 pr-2 pl-3 text-left shadow-xs enabled:cursor-pointer enabled:hover:border-foreground/30",
                 STATE_RING[state],
@@ -182,11 +195,16 @@ export function FlowDiagram({
                 {run !== null && (run.visits[step.id] ?? 0) > 1 ? ` · ×${run.visits[step.id]}` : ""}
               </span>
               {model === null ? null : (
-                <span className="truncate font-mono text-3xs text-foreground/80">
-                  {modelLabel(model, gt)}
-                </span>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={<span className="truncate text-3xs text-foreground/80" />}
+                  >
+                    {model.name}
+                  </TooltipTrigger>
+                  <TooltipPopup>{model.full}</TooltipPopup>
+                </Tooltip>
               )}
-            </button>
+            </Card>
           );
         })}
       </div>
