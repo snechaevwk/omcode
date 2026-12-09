@@ -14,6 +14,8 @@ const SIZES = {
   // Fits a six-step mode in the settings column.
   compact: { width: 92, height: 44, gapX: 22, gapY: 64 },
 } as const;
+// A third line in each card, for the model of a role that doesn't follow the thread's.
+const MODEL_LINE = 12;
 const END_WIDTH = 48;
 const PAD_X = 12;
 // Room above the main line for arcs that skip forward or loop back along it.
@@ -56,8 +58,13 @@ const successTarget = (mode: AgentMode, id: string): string | undefined => {
   return first === undefined ? undefined : step?.routes[first];
 };
 
-export function layoutFlow(mode: AgentMode, size: FlowSize = "regular"): FlowLayout {
-  const { width: nodeWidth, height: nodeHeight, gapX, gapY } = SIZES[size];
+export function layoutFlow(
+  mode: AgentMode,
+  size: FlowSize = "regular",
+  modelLine = false,
+): FlowLayout {
+  const { width: nodeWidth, gapX, gapY } = SIZES[size];
+  const nodeHeight = SIZES[size].height + (modelLine ? MODEL_LINE : 0);
   const ids = new Set(mode.steps.map((step) => step.id));
   const main: Array<string> = [];
   for (

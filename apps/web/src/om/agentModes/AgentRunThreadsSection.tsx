@@ -55,11 +55,10 @@ function RunThreads({
       : step?.action === "open_pr"
         ? run.runId
         : null;
-  const rows = Object.entries(run.roleThreads).toSorted(
-    ([left], [right]) =>
-      run.roles.findIndex((role) => role.id === left) -
-      run.roles.findIndex((role) => role.id === right),
-  );
+  // The thread the run started in first, then the roles in the order the run lists them.
+  const rank = ([roleId, roleThreadId]: readonly [string, string]) =>
+    roleThreadId === run.runId ? -1 : run.roles.findIndex((role) => role.id === roleId);
+  const rows = Object.entries(run.roleThreads).toSorted((left, right) => rank(left) - rank(right));
   return (
     <ThreadDetailsSection
       headingId="thread-details-agent-run-heading"

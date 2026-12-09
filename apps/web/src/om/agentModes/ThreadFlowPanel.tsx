@@ -67,7 +67,7 @@ function RunPanel({
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const [open, setOpen] = useState<boolean | null>(null);
+  const [expanded, setExpanded] = useState(true);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<number | null>(null);
@@ -78,8 +78,6 @@ function RunPanel({
     label: "agent mode control",
     reportFailure: false,
   });
-  // Opens by itself while the run needs you; otherwise it stays as the user left it.
-  const expanded = open ?? run.status === "waiting";
   const step = run.mode.steps.find((candidate) => candidate.id === run.current);
   const role = run.roles.find((candidate) => candidate.id === step?.role);
   const statusText: Record<AgentModeRun["status"], string> = {
@@ -128,7 +126,7 @@ function RunPanel({
       <button
         type="button"
         className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left"
-        onClick={() => setOpen(!expanded)}
+        onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
       >
         {expanded ? (
@@ -168,10 +166,9 @@ function RunPanel({
           />
           {run.detail !== null && run.status !== "running" ? (
             <p
-              className={cn(
-                "text-xs",
-                run.waiting === "blocker" ? "text-warning-foreground" : "text-muted-foreground",
-              )}
+              className={
+                run.waiting === "blocker" ? "text-warning-foreground" : "text-muted-foreground"
+              }
             >
               {run.detail}
             </p>
@@ -183,7 +180,7 @@ function RunPanel({
                 <T>Plan</T>
               </SectionTitle>
               {run.plan.checkouts !== undefined && run.plan.checkouts.length > 0 ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-muted-foreground">
                   <T>Works in</T>{" "}
                   {run.plan.checkouts.map((checkout, index) => (
                     <span key={checkout.path}>
@@ -195,12 +192,12 @@ function RunPanel({
                   ))}
                 </p>
               ) : null}
-              <ul className="space-y-0.5 text-xs">
+              <ul className="space-y-0.5">
                 {run.plan.steps.map((planStep) => (
                   <li key={planStep.id} className="flex gap-2">
                     <span
                       className={cn(
-                        "w-14 shrink-0 font-mono",
+                        "w-16 shrink-0 font-mono text-xs leading-5",
                         planStep.status === "done"
                           ? "text-success"
                           : planStep.status === "blocked"
@@ -232,7 +229,7 @@ function RunPanel({
                   <T>Click a step or a row to see what it reported.</T>
                 </span>
               </SectionTitle>
-              <ul className="space-y-0.5 text-xs">
+              <ul className="space-y-0.5">
                 {run.history.map((entry, index) => (
                   <HandoffRow
                     key={`${entry.at}:${entry.step}`}
@@ -327,7 +324,7 @@ function RunPanel({
 const checkoutName = (path: string) => path.split(/[\\/]/).findLast((part) => part !== "") ?? path;
 
 function SectionTitle({ children }: { readonly children: ReactNode }) {
-  return <p className="text-xs font-semibold text-foreground">{children}</p>;
+  return <p className="font-semibold text-foreground">{children}</p>;
 }
 
 /** Colours an outcome like the plan does: success, sent back, or a decision. */
@@ -362,8 +359,15 @@ function HandoffRow({
         className="flex w-full cursor-pointer gap-2 px-1 py-0.5 text-left hover:bg-muted/60"
         onClick={onToggle}
       >
-        <span className="w-20 shrink-0 truncate font-mono text-muted-foreground">{entry.step}</span>
-        <span className={cn("w-16 shrink-0 font-mono", outcomeClass(step, entry.outcome))}>
+        <span className="w-24 shrink-0 truncate font-mono text-xs leading-5 text-muted-foreground">
+          {entry.step}
+        </span>
+        <span
+          className={cn(
+            "w-20 shrink-0 font-mono text-xs leading-5",
+            outcomeClass(step, entry.outcome),
+          )}
+        >
           {entry.outcome}
         </span>
         <span className={cn("min-w-0 flex-1 text-muted-foreground", !open && "truncate")}>
@@ -375,7 +379,7 @@ function HandoffRow({
         <div className="space-y-2 px-1 pt-1 pb-2">
           <p className="whitespace-pre-wrap text-foreground">{entry.summary}</p>
           {entry.details === undefined ? null : (
-            <pre className="rounded-sm bg-background p-2 font-mono text-3xs whitespace-pre-wrap text-muted-foreground">
+            <pre className="rounded-sm bg-background p-2 font-mono text-xs whitespace-pre-wrap text-muted-foreground">
               {entry.details}
             </pre>
           )}
@@ -413,61 +417,63 @@ function RunStats({
   const total = usage?.total ?? null;
   const cost = total === null ? null : formatEstimatedCost(total);
   return (
-    <div className="space-y-1.5 text-xs">
+    <div className="space-y-1.5">
       <SectionTitle>{gt`Stats`}</SectionTitle>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
-        <Stat label={gt`Tokens`}>
-          {total === null
-            ? "–"
-            : `${formatTokens(threadUsageTotalTokens(total))}${cost === null ? "" : ` ${cost}`}`}
-        </Stat>
-        <Stat label={active ? gt`Running for` : gt`Took`}>
-          <RunElapsed environmentId={environmentId} run={run} />
-        </Stat>
-        <Stat label={gt`Steps run`}>{String(run.history.length)}</Stat>
-        <Stat label={gt`Cycles`}>{String(cycleTotal)}</Stat>
-        <Stat label={gt`Retries`}>{String(retries)}</Stat>
-        <Stat label={gt`Redos`}>{String(counters.redos)}</Stat>
-        <Stat label={gt`Limit overrides`}>{String(counters.limitOverrides)}</Stat>
-      </dl>
-      {total !== null ? (
-        <p className="text-muted-foreground">
-          {gt`In ${{ input: formatTokens(total.inputTokens) }} · out ${{ output: formatTokens(total.outputTokens) }} tokens`}
-        </p>
-      ) : null}
-      {cycleTotal > 0 ? (
-        <p className="text-muted-foreground">
-          {gt`Sent back: ${{
-            cycles: cycles
-              .map(([edge, count]) => `${edge.replace("->", " → ")} ×${count}`)
-              .join(", "),
-          }}`}
-        </p>
-      ) : null}
-      {retries > 0 ? (
-        <p className="text-muted-foreground">
-          {gt`Retries: ${{ reports: counters.reportRetries }} asked again for a report, ${{ steps: counters.stepRetries }} failed steps tried again`}
-        </p>
-      ) : null}
-      {usage !== null && usage.roles.length > 0 ? (
-        <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground">
-          {usage.roles.map((entry) => {
-            const color = run.roles.find((role) => role.id === entry.roleId)?.color;
-            return (
-              <li key={entry.roleId} className="flex items-center gap-1">
-                <span
-                  className="size-1.5 rounded-full"
-                  style={{ backgroundColor: color ?? "var(--color-muted-foreground)" }}
-                />
-                <span className="text-foreground">{entry.roleName}</span>
-                <span className="tabular-nums">
-                  {entry.usage === null ? "–" : formatThreadUsageInline(entry.usage)}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      <div className="space-y-1.5 text-xs">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
+          <Stat label={gt`Tokens`}>
+            {total === null
+              ? "–"
+              : `${formatTokens(threadUsageTotalTokens(total))}${cost === null ? "" : ` ${cost}`}`}
+          </Stat>
+          <Stat label={active ? gt`Running for` : gt`Took`}>
+            <RunElapsed environmentId={environmentId} run={run} />
+          </Stat>
+          <Stat label={gt`Steps run`}>{String(run.history.length)}</Stat>
+          <Stat label={gt`Cycles`}>{String(cycleTotal)}</Stat>
+          <Stat label={gt`Retries`}>{String(retries)}</Stat>
+          <Stat label={gt`Redos`}>{String(counters.redos)}</Stat>
+          <Stat label={gt`Limit overrides`}>{String(counters.limitOverrides)}</Stat>
+        </dl>
+        {total !== null ? (
+          <p className="text-muted-foreground">
+            {gt`In ${{ input: formatTokens(total.inputTokens) }} · out ${{ output: formatTokens(total.outputTokens) }} tokens`}
+          </p>
+        ) : null}
+        {cycleTotal > 0 ? (
+          <p className="text-muted-foreground">
+            {gt`Sent back: ${{
+              cycles: cycles
+                .map(([edge, count]) => `${edge.replace("->", " → ")} ×${count}`)
+                .join(", "),
+            }}`}
+          </p>
+        ) : null}
+        {retries > 0 ? (
+          <p className="text-muted-foreground">
+            {gt`Retries: ${{ reports: counters.reportRetries }} asked again for a report, ${{ steps: counters.stepRetries }} failed steps tried again`}
+          </p>
+        ) : null}
+        {usage !== null && usage.roles.length > 0 ? (
+          <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground">
+            {usage.roles.map((entry) => {
+              const color = run.roles.find((role) => role.id === entry.roleId)?.color;
+              return (
+                <li key={entry.roleId} className="flex items-center gap-1">
+                  <span
+                    className="size-1.5 rounded-full"
+                    style={{ backgroundColor: color ?? "var(--color-muted-foreground)" }}
+                  />
+                  <span className="text-foreground">{entry.roleName}</span>
+                  <span className="tabular-nums">
+                    {entry.usage === null ? "–" : formatThreadUsageInline(entry.usage)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </div>
     </div>
   );
 }

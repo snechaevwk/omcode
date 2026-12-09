@@ -56,7 +56,13 @@ export function FlowDiagram({
   readonly className?: string;
 }) {
   const gt = useGT();
-  const layout = layoutFlow(mode, size);
+  const roleOf = (step: AgentModeStep) =>
+    step.kind === "agent" ? roles.find((candidate) => candidate.id === step.role) : undefined;
+  const layout = layoutFlow(
+    mode,
+    size,
+    mode.steps.some((step) => (roleOf(step)?.model ?? null) !== null),
+  );
   const compact = size === "compact";
   const states = stepStates(run);
   return (
@@ -126,7 +132,8 @@ export function FlowDiagram({
           }
           const step = mode.steps.find((candidate) => candidate.id === node.id);
           if (step === undefined) return null;
-          const role = roles.find((candidate) => candidate.id === step.role);
+          const role = roleOf(step);
+          const model = role?.model ?? null;
           const state = states.get(step.id) ?? "pending";
           return (
             <button
@@ -172,11 +179,13 @@ export function FlowDiagram({
               </span>
               <span className="truncate font-mono text-3xs text-muted-foreground">
                 {step.id}
-                {step.kind === "agent" && !compact
-                  ? ` · ${role === undefined ? "?" : modelLabel(role.model, gt)}`
-                  : ""}
                 {run !== null && (run.visits[step.id] ?? 0) > 1 ? ` · ×${run.visits[step.id]}` : ""}
               </span>
+              {model === null ? null : (
+                <span className="truncate font-mono text-3xs text-foreground/80">
+                  {modelLabel(model, gt)}
+                </span>
+              )}
             </button>
           );
         })}
