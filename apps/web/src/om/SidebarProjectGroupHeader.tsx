@@ -70,6 +70,7 @@ export const SidebarProjectGroupHeader = memo(function SidebarProjectGroupHeader
         <div className="group/project-header relative">
           <button
             type="button"
+            data-sidebar-row={`folder:${groupKey}`}
             aria-expanded={!props.collapsed}
             onClick={() => onToggle(groupKey, !props.collapsed)}
             onContextMenu={(event) => {

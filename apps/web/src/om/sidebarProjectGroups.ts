@@ -1,5 +1,5 @@
 /**
- * Groups the sidebar's Active and Settled threads under project headers
+ * Groups the sidebar's Active, Snoozed and Settled threads under project headers
  * (OM Code fork feature). Pure helpers plus a small persisted preference store; the
  * Sidebar applies them without changing how threads are classified.
  */
@@ -47,6 +47,7 @@ export interface ProjectSection<T> {
   readonly active: readonly T[];
   /** Settled threads, kept apart so the section can tuck them away. */
   readonly settled: readonly T[];
+  readonly snoozed: readonly T[];
   /** Threads a routine started, kept out of `active` and `settled`; empty while collapsed. */
   readonly routines: { readonly active: readonly T[]; readonly settled: readonly T[] };
   readonly collapsed: boolean;
@@ -61,17 +62,18 @@ export interface ProjectSection<T> {
 export function buildProjectSections<T>(input: {
   readonly active: readonly T[];
   readonly settled: readonly T[];
+  readonly snoozed?: readonly T[];
   readonly groupKeyOf: (thread: T) => string;
   readonly groupOrder: readonly string[];
-  /** Whether a section is folded, given whether it has active threads. */
-  readonly isCollapsed: (groupKey: string, hasActive: boolean) => boolean;
+  /** Whether a section is folded, given whether it has active or snoozed threads. */
+  readonly isCollapsed: (groupKey: string, hasUnsettled: boolean) => boolean;
   /** Threads a routine started go to the section's Routines group. */
   readonly isRoutine?: (thread: T) => boolean;
 }): ProjectSection<T>[] {
   const keys = [...input.groupOrder];
   const known = new Set(keys);
   const isRoutine = input.isRoutine ?? (() => false);
-  const bucket = (threads: readonly T[]) => {
+  const bucket = (threads: readonly T[], splitRoutines = true) => {
     const byKey = new Map<string, { threads: T[]; routines: T[] }>();
     for (const thread of threads) {
       const key = input.groupKeyOf(thread);
@@ -84,23 +86,26 @@ export function buildProjectSections<T>(input: {
         entry = { threads: [], routines: [] };
         byKey.set(key, entry);
       }
-      (isRoutine(thread) ? entry.routines : entry.threads).push(thread);
+      (splitRoutines && isRoutine(thread) ? entry.routines : entry.threads).push(thread);
     }
     return byKey;
   };
   const activeByKey = bucket(input.active);
   const settledByKey = bucket(input.settled);
+  const snoozedByKey = bucket(input.snoozed ?? [], false);
   return keys.map((groupKey) => {
     const active = activeByKey.get(groupKey) ?? { threads: [], routines: [] };
     const settled = settledByKey.get(groupKey) ?? { threads: [], routines: [] };
+    const snoozed = snoozedByKey.get(groupKey) ?? { threads: [], routines: [] };
     const collapsed = input.isCollapsed(
       groupKey,
-      active.threads.length + active.routines.length > 0,
+      active.threads.length + active.routines.length + snoozed.threads.length > 0,
     );
     return {
       groupKey,
       active: collapsed ? [] : active.threads,
       settled: settled.threads,
+      snoozed: snoozed.threads,
       routines: collapsed
         ? { active: [], settled: [] }
         : { active: active.routines, settled: settled.routines },
@@ -113,7 +118,7 @@ interface SidebarGroupingState {
   groupByProject: boolean;
   /**
    * Explicit fold choices. Projects without one start collapsed when they
-   * have no active threads, so idle projects take a single row.
+   * have no active or snoozed threads, so idle projects take a single row.
    */
   collapsedGroupKeys: Record<string, boolean>;
   setGroupByProject: (enabled: boolean) => void;
