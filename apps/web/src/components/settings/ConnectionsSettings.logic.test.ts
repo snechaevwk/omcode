@@ -55,7 +55,9 @@ describe("formatAccessTimestamp", () => {
 
   it("follows the Time format setting", () => {
     expect(formatAccessTimestamp(afternoon, "24-hour")).toContain("13:05");
-    expect(formatAccessTimestamp(afternoon, "12-hour")).toMatch(/1:05\s?PM/);
+    // The day period is host-locale text ("PM", "p.m.", ...), so check only the 12-hour clock.
+    expect(formatAccessTimestamp(afternoon, "12-hour")).toMatch(/\b0?1:05\b/);
+    expect(formatAccessTimestamp(afternoon, "12-hour")).not.toContain("13:05");
   });
 
   it("keeps a value it cannot parse", () => {

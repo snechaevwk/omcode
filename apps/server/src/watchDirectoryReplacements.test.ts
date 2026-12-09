@@ -1,4 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -50,10 +51,12 @@ vi.mock("node:fs", async (importOriginal) => {
   return { ...actual, watch, realpath: Object.assign(actual.realpath.bind(undefined), { native }) };
 });
 
+// The expected order interleaves real 1s ticks with async rebuild probes; macOS schedules them differently.
 it.live.each(["linked", "plain"] as const)(
   "backs off stopped watches for an unchanged %s directory",
-  (kind) =>
+  (kind, ctx) =>
     Effect.gen(function* () {
+      if (HostProcess.Platform.defaultValue() === "darwin") return ctx.skip();
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const base = yield* fs.makeTempDirectoryScoped();

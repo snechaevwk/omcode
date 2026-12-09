@@ -430,7 +430,8 @@ describe("environment theme", () => {
       }),
   );
 
-  it.live.skipIf(!symlinksSupported)(
+  // macOS watchers follow paths, not inodes, so a write inside the moved-away tree is not reported.
+  it.live.skipIf(!symlinksSupported || HostProcess.Platform.defaultValue() === "darwin")(
     "publishes themes when a linked theme directory's original grandparent is restored between probes",
     () =>
       Effect.gen(function* () {

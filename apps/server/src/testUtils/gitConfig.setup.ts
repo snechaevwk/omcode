@@ -1,4 +1,4 @@
-// Override inherited autocrlf, signing and init-branch settings through env so every git child gets stable fixtures.
+// Override inherited autocrlf, signing, init-branch and merge settings through env so every git child gets stable fixtures.
 const entries: ReadonlyArray<readonly [key: string, value: string]> = [
   ["core.autocrlf", "false"],
   ["core.filemode", "false"],
@@ -6,6 +6,7 @@ const entries: ReadonlyArray<readonly [key: string, value: string]> = [
   ["commit.gpgsign", "false"],
   ["tag.gpgsign", "false"],
   ["init.defaultBranch", "main"],
+  ["merge.ff", "true"],
 ];
 
 const existing = Number(process.env.GIT_CONFIG_COUNT ?? "0");
