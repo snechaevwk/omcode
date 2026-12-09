@@ -1717,7 +1717,7 @@ describe("sidebarFolderExpansionKeys", () => {
 });
 
 describe("groupSidebarThreadsByProject", () => {
-  it("puts each thread in its project's folder and drops empty projects unless kept", () => {
+  it("groups active and snoozed members separately and drops empty projects unless kept", () => {
     const remoteEnvironmentId = EnvironmentId.make("environment-remote");
     const t3code = ProjectId.make("t3code");
     const t3codeRemote = ProjectId.make("t3code-remote");
@@ -1752,22 +1752,46 @@ describe("groupSidebarThreadsByProject", () => {
       thread("orphan", localEnvironmentId, ProjectId.make("deleted")),
       thread("b", remoteEnvironmentId, t3codeRemote),
     ];
-    const summarize = (keepEmpty: (group: (typeof groups)[number]) => boolean) =>
-      groupSidebarThreadsByProject(groups, threads, keepEmpty).map((folder) => ({
+    const summarize = (
+      keepEmpty: (group: (typeof groups)[number]) => boolean,
+      snoozedThreads: typeof threads = [],
+    ) =>
+      groupSidebarThreadsByProject(groups, threads, snoozedThreads, keepEmpty).map((folder) => ({
         projectKey: folder.group.projectKey,
         threads: folder.threads.map((entry) => entry.id),
+        snoozedThreads: folder.snoozedThreads.map((entry) => entry.id),
       }));
 
     expect(summarize(() => true)).toEqual([
-      { projectKey: "t3code", threads: ["a", "b"] },
-      { projectKey: "fleet", threads: [] },
-      { projectKey: "notes", threads: [] },
+      { projectKey: "t3code", threads: ["a", "b"], snoozedThreads: [] },
+      { projectKey: "fleet", threads: [], snoozedThreads: [] },
+      { projectKey: "notes", threads: [], snoozedThreads: [] },
     ]);
-    expect(summarize(() => false)).toEqual([{ projectKey: "t3code", threads: ["a", "b"] }]);
+    expect(summarize(() => false)).toEqual([
+      { projectKey: "t3code", threads: ["a", "b"], snoozedThreads: [] },
+    ]);
     // A pinned project keeps its empty folder while other empty projects drop out.
     expect(summarize((group) => group.projectKey === "fleet")).toEqual([
-      { projectKey: "t3code", threads: ["a", "b"] },
-      { projectKey: "fleet", threads: [] },
+      { projectKey: "t3code", threads: ["a", "b"], snoozedThreads: [] },
+      { projectKey: "fleet", threads: [], snoozedThreads: [] },
+    ]);
+    expect(
+      summarize(
+        () => false,
+        [
+          thread("remote-snoozed", remoteEnvironmentId, t3codeRemote),
+          thread("fleet-snoozed", localEnvironmentId, fleet),
+          thread("local-snoozed", localEnvironmentId, t3code),
+          thread("orphan-snoozed", remoteEnvironmentId, fleet),
+        ],
+      ),
+    ).toEqual([
+      {
+        projectKey: "t3code",
+        threads: ["a", "b"],
+        snoozedThreads: ["remote-snoozed", "local-snoozed"],
+      },
+      { projectKey: "fleet", threads: [], snoozedThreads: ["fleet-snoozed"] },
     ]);
   });
 });

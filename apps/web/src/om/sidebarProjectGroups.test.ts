@@ -22,6 +22,35 @@ describe("groupThreadsByProject", () => {
 });
 
 describe("buildProjectSections", () => {
+  it("keeps snoozed threads in their own project subsection, including routine threads", () => {
+    const sections = buildProjectSections({
+      active: [],
+      settled: [],
+      snoozed: [
+        thread("a-snoozed", "a"),
+        thread("routine-snoozed", "b", true),
+        thread("b-snoozed", "b"),
+        thread("collapsed-snoozed", "c"),
+      ],
+      groupKeyOf,
+      groupOrder: ["a", "b", "c"],
+      isCollapsed: (key, hasUnsettled) => key === "c" || !hasUnsettled,
+      isRoutine: (entry) => entry.routine,
+    });
+    expect(
+      sections.map((section) => [
+        section.groupKey,
+        section.snoozed.map(keyOf),
+        section.routines.active.map(keyOf),
+        section.collapsed,
+      ]),
+    ).toEqual([
+      ["a", ["a-snoozed"], [], false],
+      ["b", ["routine-snoozed", "b-snoozed"], [], false],
+      ["c", ["collapsed-snoozed"], [], true],
+    ]);
+  });
+
   it("lists every project, splits settled and routine threads and empties collapsed sections", () => {
     const hasActiveByKey = new Map<string, boolean>();
     const sections = buildProjectSections({
