@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -11,12 +11,14 @@ import {
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { SidebarInput, SidebarMenuButton } from "../ui/sidebar";
+import { SidebarGroupingToggle } from "~/om/SidebarProjectGroupHeader";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
   projectScope: ReactNode;
   onNewThread: (event: ReactMouseEvent) => void;
+  onNewProject: () => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
   newThreadInProjectShortcutLabel: string | null | undefined;
@@ -35,6 +37,7 @@ export function SidebarThreadHeader({
   hasProjects,
   projectScope,
   onNewThread,
+  onNewProject,
   newThreadDisabled,
   newThreadShortcutLabel,
   newThreadInProjectShortcutLabel,
@@ -97,7 +100,15 @@ export function SidebarThreadHeader({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center">
-        {hasProjects ? projectScope : null}
+        {hasProjects ? (
+          <>
+            {projectScope}
+            <SidebarGroupingToggle />
+            <SidebarHeaderIconButton label={gt`Add project`} onClick={onNewProject}>
+              <FolderPlusIcon />
+            </SidebarHeaderIconButton>
+          </>
+        ) : null}
         <SidebarHeaderIconButton
           label={gt`New thread`}
           tooltip={

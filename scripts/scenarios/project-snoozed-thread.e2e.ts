@@ -23,12 +23,12 @@ test(
     });
 
     await t3.open("/settings/labs");
-    await screen.getByRole("switch", "Boring sidebar (group by project)").check();
-    await screen.getByRole("switch", "Two-line folder rows").waitFor();
+    await screen.getByRole("switch", "Boring sidebar (group by project)").uncheck();
     await t3.open(thread);
+    await screen.getByRole("button", "Ungroup threads", { exact: true }).waitFor();
 
-    const folder = screen
-      .getByTestId("sidebar-project-folder")
+    const folder = browser
+      .locator("[data-om-project-group]")
       .getByRole("button", /^snooze-project/);
     await folder.waitFor();
     const folderRow = await folder.getAttribute("data-sidebar-row");
@@ -77,8 +77,13 @@ test(
     await expect(row).toBeVisible();
     await row.tap();
     await screen.getByText("Keep this project visible", { exact: true }).waitFor();
+    await snoozedHeader.tap();
+    await folder.tap();
+    await expect(row).toBeVisible();
+    await app.screenshot("collapsed-project-keeps-routed-snoozed-thread");
     await row.hover();
     await row.getByRole("button", "Wake thread now", { exact: true }).tap();
+    if ((await folder.getAttribute("aria-expanded")) === "false") await folder.tap();
 
     const activeRow = browser.locator(
       `[data-sidebar-row$=":${thread.threadId}"][data-sidebar-parent="${folderRow}"]`,

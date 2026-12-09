@@ -155,6 +155,7 @@ import {
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
+import { ThreadUsageBreakdown, ThreadUsageInline } from "~/om/threadUsage";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
@@ -438,6 +439,11 @@ function SidebarThreadTooltip({
             </div>
           </div>
         ) : null}
+        {thread.usage ? (
+          <div className="border-t border-border/60 pt-1.5">
+            <ThreadUsageBreakdown usage={thread.usage} />
+          </div>
+        ) : null}
         {thread.runtime?.lastError ? (
           <div
             className={cn(
@@ -602,6 +608,34 @@ export function SortableThreadRow(
   // Keyed by variant so a card/slim switch remounts the row.
   return <SidebarThreadRow key={rowProps.variant} {...rowProps} thread={thread} sortable={bag} />;
 }
+/**
+ * OM Code: a row outside the sortable list, for settled and routine rows nested
+ * in a project section. Takes the sortable row's props so call sites can swap it in.
+ */
+export function StaticThreadRow(
+  props: Omit<SidebarThreadRowProps, "sortable"> & {
+    sortableId: string;
+    sortableDisabled: boolean;
+    contextDrag: boolean;
+  },
+) {
+  const {
+    sortableId: _sortableId,
+    sortableDisabled: _sortableDisabled,
+    contextDrag: _contextDrag,
+    ...rowProps
+  } = props;
+  const liveThread = useThreadShell(
+    scopeThreadRef(rowProps.thread.environmentId, rowProps.thread.id),
+  );
+  const thread =
+    liveThread === null
+      ? rowProps.thread
+      : rowProps.thread.runtime !== null
+        ? asLaunchingThread(liveThread)
+        : liveThread;
+  return <SidebarThreadRow key={rowProps.variant} {...rowProps} thread={thread} />;
+}
 export type SidebarSweepAction = "settle" | "unsettle" | "unsnooze";
 const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
   pin: (
@@ -755,7 +789,7 @@ function ThreadRenameInput(props: {
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
       className={cn(
-        "min-w-0 flex-1 rounded-sm bg-card px-1 text-sm font-medium text-card-foreground outline-none ring-1 ring-inset ring-input focus:ring-foreground",
+        "min-w-0 flex-1 rounded-sm bg-card px-1 text-xs font-medium text-card-foreground outline-none ring-1 ring-inset ring-input focus:ring-foreground",
         props.className,
       )}
     />
@@ -1227,7 +1261,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     <span
       ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
       className={cn(
-        "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
+        "min-w-0 text-start text-xs/5 transition-opacity motion-reduce:transition-none",
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
         shouldRecede ? "font-normal" : "font-medium",
         isRegeneratingTitle
@@ -1461,6 +1495,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     />
   );
   const activityTime = <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />;
+  const usageNode = thread.usage ? <ThreadUsageInline usage={thread.usage} /> : null;
   const runningSubagents = thread.pendingBackgroundTasks.filter(
     (task) => task.kind === "subagent",
   ).length;
@@ -1599,6 +1634,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {providerIcon}
           </span>
         );
+      case "usage":
+        return usageNode;
       case "spacer":
         return <span className={sidebarRowItemFlexClassName(token, titleStretches)} />;
       case "time":

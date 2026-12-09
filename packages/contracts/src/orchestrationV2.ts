@@ -97,6 +97,7 @@ import {
   ToolActivitySource,
 } from "./providerRuntime.ts";
 import { ThreadTokenUsageSnapshot } from "./providerRuntime.ts";
+import { ThreadUsageSummary } from "./omThreadUsage.ts";
 
 export const OrchestrationV2Actor = Schema.Literals(["user", "agent", "system"]);
 export type OrchestrationV2Actor = typeof OrchestrationV2Actor.Type;
@@ -652,6 +653,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
     ),
   ),
   deletedAt: Schema.NullOr(Schema.DateTimeUtc),
+  // OM Code: the scheduled task (routine) that launched this thread.
+  scheduledTaskId: Schema.optional(ScheduledTaskId),
 });
 export type OrchestrationV2AppThread = typeof OrchestrationV2AppThread.Type;
 
@@ -2610,6 +2613,10 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   ),
   lastTitleRegeneration: Schema.optional(Schema.NullOr(OrchestrationV2LastTitleRegeneration)),
   deletedAt: Schema.NullOr(Schema.DateTimeUtc),
+  // OM Code: token and estimated cost totals. Optional so upstream servers interop.
+  usage: Schema.optional(Schema.NullOr(ThreadUsageSummary)),
+  // OM Code: the scheduled task (routine) that launched this thread.
+  scheduledTaskId: Schema.optional(ScheduledTaskId),
 });
 export type OrchestrationV2ThreadShell = typeof OrchestrationV2ThreadShell.Type;
 
@@ -3464,6 +3471,8 @@ export const OrchestrationV2Command = Schema.Union([
     linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
     /** Only the server sets this, with `linkOrigin`, for a linked environment's delegated task. */
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
+    // OM Code: set when a scheduled task (routine) launches the thread.
+    scheduledTaskId: Schema.optional(ScheduledTaskId),
     /** Only the server sets this, for a thread that is a workflow run's agent step. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
     importedNativeThread: Schema.optional(

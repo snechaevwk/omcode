@@ -91,6 +91,14 @@
       "types": "./src/device/hubAccess.ts",
       "default": "./src/device/hubAccess.ts"
     },
+    "./om-thread-states": {
+      "types": "./src/omThreadStates.ts",
+      "default": "./src/omThreadStates.ts"
+    },
+    "./om-thread-usage": {
+      "types": "./src/omThreadUsage.ts",
+      "default": "./src/omThreadUsage.ts"
+    },
     "./preview/server-browser-stream": {
       "types": "./src/preview/serverBrowserStream.ts",
       "default": "./src/preview/serverBrowserStream.ts"

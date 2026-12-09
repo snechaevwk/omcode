@@ -13,6 +13,7 @@ export const SIDEBAR_ROW_ITEMS = [
   { id: "terminals", label: msg("Running terminals") },
   { id: "pullRequest", label: msg("Pull request") },
   { id: "issues", label: msg("Linked issues") },
+  { id: "usage", label: msg("Token usage") },
   // Stored as "agents" from before it was named; it is the provider running the thread.
   {
     id: "agents",
@@ -86,6 +87,7 @@ const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
     "subagents",
     "pullRequest",
     "issues",
+    "usage",
     "agents",
   ],
   hidden: ["branch:wide"],
@@ -107,7 +109,7 @@ function parseToken(stored: string): Omit<SidebarRowToken, "key"> | null {
 export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
-  bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
+  bottom: ["environment:wide", "spacer", "pullRequest", "usage", "agents"],
   hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues"],
   keep: ["middle", "bottom"],
 };

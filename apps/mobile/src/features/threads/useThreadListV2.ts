@@ -16,6 +16,7 @@ import {
   threadListV2LayoutTime,
 } from "./threadListV2";
 import { computeThreadMoveAvailability } from "./threadOrder";
+import type { ThreadListV2ProjectGrouping } from "./omProjectGroups";
 
 /**
  * Screens' select handlers read the content-only key set; a fresh one per list rebuild gave
@@ -86,6 +87,8 @@ export function useThreadListV2(input: {
   readonly snoozedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
+  /** OM Code: groups the active block under project headers when set. */
+  readonly projectGrouping?: ThreadListV2ProjectGrouping | null;
 }) {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
@@ -251,6 +254,7 @@ export function useThreadListV2(input: {
         queuedThreadKeys: input.queuedThreadKeys,
         moveAvailability,
         shelfPreferencesLoading: !input.shelfPreferencesLoaded,
+        projectGrouping: input.projectGrouping,
         resolve: messages,
       }),
     [
@@ -264,6 +268,7 @@ export function useThreadListV2(input: {
       input.queuedThreadKeys,
       moveAvailability,
       input.shelfPreferencesLoaded,
+      input.projectGrouping,
       messages,
     ],
   );

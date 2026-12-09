@@ -65,6 +65,7 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   ArrowLeftIcon,
   BugIcon,
+  CalendarClockIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -89,6 +90,7 @@ import {
   WorkflowIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
+import { openProjectRoutines } from "../om/ProjectRoutinesDialog";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
 import {
@@ -1954,6 +1956,13 @@ function OpenCommandPaletteDialog(props: {
     });
   }
   const contextualProjectGroup = currentProjectGroup ?? projectGroups[0] ?? null;
+  const openContextualProjectRoutines = useStableCallback(async () => {
+    if (!contextualProjectGroup) return;
+    openProjectRoutines({
+      projectKey: contextualProjectGroup.projectKey,
+      title: contextualProjectGroup.displayName,
+    });
+  });
   if (contextualProjectGroup) {
     actionItems.push({
       kind: "action",
@@ -1980,6 +1989,16 @@ function OpenCommandPaletteDialog(props: {
           params: { projectKey: contextualProjectGroup.projectKey },
         });
       },
+    });
+    // OM Code: per-project routines.
+    actionItems.push({
+      kind: "action",
+      value: "action:project-routines",
+      searchTerms: ["project", "routines", "schedule", "scheduled", "tasks", "automations"],
+      title: gt`Project routines`,
+      description: contextualProjectGroup.displayName,
+      icon: <CalendarClockIcon className={ITEM_ICON_CLASS} />,
+      run: openContextualProjectRoutines,
     });
   }
 

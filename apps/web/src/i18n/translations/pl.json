@@ -3189,6 +3189,7 @@
   "5f4b5c713e83e97f": "Uruchomione terminale",
   "cf8ae88059c0f90f": "Pull request",
   "aa9d6b9fc5e5238a": "Powiązane zgłoszenia",
+  "2ca32e16a77907b8": "Użycie tokenów",
   "f6ee86dff72ea9ff": "Dostawca",
   "bbb06b41a032f146": "Działające podagenty",
   "62d0b7045746d0a3": "Czas i status",
@@ -7179,6 +7180,7 @@
   "61baf378ec5ec79b": "Odepnij projekt",
   "518bcedca1107e81": "Przypnij projekt",
   "48ac658eee08010e": "Ustawienia projektu",
+  "cecab46651b1005f": "Project routines",
   "7bb1f03cc97c271a": "Nie udało się dodać projektu",
   "26e917e1e9996511": "Ścieżki w stylu Windows są obsługiwane tylko w Windows.",
   "2f2d2f8df1924538": "Ścieżki względne wymagają aktywnego projektu.",
@@ -8363,6 +8365,9 @@
   "b80b9f86f2172c46": "Wszystkie projekty",
   "7f1ecb85ce32596b": "Nie udało się skopiować gałęzi",
   "373e4ba119612e4e": "Nie udało się skopiować identyfikatora wątku",
+  "f90bd14a4e3e6046": "Routines…",
+  "85b28dc8391592dd": "Rename",
+  "c584debc8512cbe6": "Remove project…",
   "98fc8937fe327596": "Tytuł wątku nie może być pusty",
   "44d341907571bd4f": "Nie udało się zmienić nazwy wątku",
   "19180f7cff28da58": "Nie udało się dokończyć wątku",
@@ -9747,6 +9752,77 @@
   "3c508acf751e65ff": "Zarejestrowana treść po",
   "d3d4906c67de01ee": "Eksplorator plików",
   "3a046338454e5d36": "Pliki",
+  "4ca2baf7556ee2af": "Waiting for input",
+  "ebddd0c563a80590": [
+    "Delete routine \"",
+    ["title"],
+    "\"?\nIt stops running. Threads it already started stay."
+  ],
+  "7c9dedec4484cac1": "Could not update routine",
+  "658e08b27c9e0eeb": "Ostatnie uruchomienie",
+  "5e2eb34bf839f05f": "Runs in",
+  "f5c63577e3b049cb": ["Wstrzymaj ", ["title"]],
+  "12dba92e457057bd": ["Wznów ", ["title"]],
+  "8e922e5211799412": ["Akcje dla ", ["title"]],
+  "ea2188c09f0081e2": [
+    "Routines · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "822bbc9cb655c83e": "Prompts that run on a schedule. Each run starts a new thread, listed under Routines in this project.",
+  "ae43c3d57b78ba13": "Connect the environment this project runs on to manage its routines.",
+  "383a231c4080e5fc": "No routines yet",
+  "b6ff94dfe433b321": "Create one to run a prompt daily, on weekdays, every few minutes, or once.",
+  "3b96e2f9532b9da4": "Loading routines…",
+  "8272df41afe18a4d": [
+    "Could not load routines: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "f25c44f01964f42d": "New routine",
+  "4cb546c7fcd2ea84": [
+    "Last run ",
+    {
+      "t": "ScheduledRelativeLabel",
+      "i": 1
+    }
+  ],
+  "955779a0f820e716": "Not run yet",
+  "f5b66c481aa3e4df": "Edytuj",
+  "3fe420ed9b5bdb75": "Uruchom teraz",
+  "aba29e77e52bca46": "Delete",
+  "86cc17e181b4d059": ["Routines in ", ["project"]],
+  "302d07222bb423de": ["Project actions for ", ["project"]],
+  "84f06b152269a680": [["activeCount"], " active of ", ["totalCount"], " runs"],
+  "22550dcb96412713": "Manage routines",
+  "016a8894ec3445da": "Ungroup threads",
+  "ffeb00dd98bc87fb": "Group threads by project",
+  "aed763efb0a6d555": "New thread",
+  "06acd5c3fbc29b5a": "Routines",
+  "946196e49bad6204": "Settled",
+  "64df60535cc9a898": "Manage routines",
+  "84f46bbfb6d142e3": "Wejście",
+  "2ac4581ab9426a1f": "  cached",
+  "0d0ebe731397aaf5": "Wyjście",
+  "0f330da294c19a03": "  reasoning",
+  "0a5c2d1a03876bbb": "Turns",
+  "a31e6818fdad9a08": "Est. cost",
+  "354ea2435a38c9a8": "unpriced",
+  "63ea52094700a591": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " turn used a model without a known rate."],
+        "other": [["count"], " turns used a model without a known rate."]
+      }
+    ]
+  ],
+  "bd373a30e384b7aa": "API-equivalent estimate from model rates. Subscription plans bill separately.",
   "76711c22a3f59fcb": "Clipboard API jest niedostępne podczas kopiowania raportu o błędach.",
   "7a679c7892b828b7": "Nie udało się skopiować raportu o błędach do schowka.",
   "207c38a9d85f6d9a": "Wystąpił nieoczekiwany błąd routera.",
@@ -11164,8 +11240,6 @@
   "3077560fdab78024": "Zarządzaj zaplanowanymi zadaniami",
   "381a989d1c911bf6": ["Edytuj ", ["title"]],
   "c45431083208136c": ["Uruchom ", ["title"], " teraz"],
-  "f5c63577e3b049cb": ["Wstrzymaj ", ["title"]],
-  "12dba92e457057bd": ["Wznów ", ["title"]],
   "4a98174d589dc462": [
     "następny ",
     {
@@ -11176,7 +11250,6 @@
   "768f1e16f55ea307": "wstrzymane",
   "ac242b57dbfa5259": "Zarządzaj zaplanowanymi zadaniami",
   "d93c0db04f4c8e46": "Edytuj automatyzację",
-  "3fe420ed9b5bdb75": "Uruchom teraz",
   "8fb82cd39825c13e": [
     "Nie udało się wczytać automatyzacji: ",
     {
@@ -11647,6 +11720,13 @@
   "5b30ae788fdc4fd0": "Wysyłanie…",
   "835b802a3c6cb7ef": [
     "Pobierz ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "0382861f045492b5": [
+    "Sent by ",
     {
       "i": 1,
       "v": "v"
@@ -13985,7 +14065,13 @@
     ]
   ],
   "e91952ce5869d80c": "teraz",
-  "edf393ff951b533a": "Witamy w T3 Code",
+  "851f15eec2ea8e4e": [
+    "Welcome to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "85e54785ad23f0a9": [
     "Konfigurowanie",
     " ",
@@ -17769,7 +17855,6 @@
   "28ae40441a7b3ab3": [["platform"], " dostępne na niektórych"],
   "d12a179efc5bf053": [["platform"], " niedostępne"],
   "66d57dda38bd60f6": "Nie skonfigurowano na tym komputerze.",
-  "f5b66c481aa3e4df": "Edytuj",
   "3b20ef0670ae4b0b": "Komputer przez SSH",
   "121ccffacb6b8c6d": "Symulatory Expo",
   "130b55a1410a8030": "Pula Simlock (alfa)",
@@ -19699,6 +19784,8 @@
   "3fd00c81db91d7e3": ["Usuń filtr ", ["number"]],
   "0b55e124bf2b5da8": ["Test filtra ", ["number"]],
   "19b2368587d9f9dc": ["Wartość filtra ", ["number"]],
+  "93efe2d31392f93f": "Wstrzymano",
+  "1c4e8f979f5fe1f0": "Nasłuchiwanie",
   "73bdcde8e15c5551": "Niedostępny wybór",
   "6127c8cf5b30f592": "Zadanie niedostępne",
   "3061e50bc3dcb4ed": "To zadanie zostało usunięte lub należy do innego projektu. Sprawdź filtr projektów.",
@@ -19710,10 +19797,7 @@
   "5c31830a0107114a": ["Usunąć „", ["title"], "”?"],
   "916cac37cfe13e64": "Tego nie można cofnąć.",
   "b0526919863fa87e": "Nie udało się zaktualizować zaplanowanego zadania",
-  "93efe2d31392f93f": "Wstrzymano",
-  "1c4e8f979f5fe1f0": "Nasłuchiwanie",
   "9eef6c4b1c023fee": ["Włącz ", ["title"]],
-  "8e922e5211799412": ["Akcje dla ", ["title"]],
   "8b56e0605e19e3dc": "Zaplanowane uruchomienie",
   "f0d49fad92e40d2e": "Prompt wysłany do agenta",
   "bb1b44f68d7576b1": "Uruchomienie zaplanowane po zamknięciu okna; jeszcze go nie rozpoczęto.",
@@ -19822,9 +19906,6 @@
   "732147fca729ea83": "Utwórz zadanie",
   "5baf27d764acc26d": "Uruchamiaj tylko, gdy wszystkie filtry pasują. Pozostałe żądania są rejestrowane jako odfiltrowane. Oddziel wartości „należy do” przecinkami; wartość nie może zawierać przecinka.",
   "1abe7fdace9bed26": "Dodaj filtr",
-  "ce5c81a41b72193a": "Nowe zadanie",
-  "58d9625d53534eab": "Brak dostępnych środowisk",
-  "5a8eb023f363e0d8": "Połącz środowisko, aby zarządzać zaplanowanymi zadaniami.",
   "8273d53bd6a6f665": [
     "Następne uruchomienie ",
     {
@@ -19832,6 +19913,9 @@
       "i": 1
     }
   ],
+  "ce5c81a41b72193a": "Nowe zadanie",
+  "58d9625d53534eab": "Brak dostępnych środowisk",
+  "5a8eb023f363e0d8": "Połącz środowisko, aby zarządzać zaplanowanymi zadaniami.",
   "f2a687289f3b3c81": "Dostawy",
   "fdf273ca647a967f": "Usuń",
   "bb8f728be563f991": [
@@ -21199,7 +21283,6 @@
   "412ef0a0a8c7d228": "Włącz regułę czyszczenia, aby tego użyć.",
   "78b926809086135f": "Usuwanie…",
   "13d078f8b571281a": "Usuń teraz",
-  "658e08b27c9e0eeb": "Ostatnie uruchomienie",
   "4b2f52e1b5de48cb": "Zaktualizuj wybrane środowiska, aby używały czyszczenia pamięci, albo wybierz komputer, który je obsługuje.",
   "322ac4ef68a717f0": "Mieszane na wybranych komputerach",
   "5fbcb53641bf6fa4": "Zaktualizuj wybrane komputery, aby skonfigurować czyszczenie worktree projektu.",
@@ -21866,7 +21949,6 @@
   "a836a4f621b15434": "Apple Speech (niedostępne)",
   "b12c91a8ad1a965e": "Zarządzaj OpenRouter",
   "f08f50f15e5fb4d4": "Zarządzaj kluczem",
-  "84f46bbfb6d142e3": "Wejście",
   "c24ee4d1a8a1787a": "Wejście głosowe używa pierwszego połączonego mikrofonu z tej listy.",
   "6b881c141776e1a9": "Skrót dyktowania",
   "e8cf331376ab432d": "Tryb skrótu dyktowania",
@@ -22396,7 +22478,7 @@
   "5d79960ab601b701": "Wybierz skrót",
   "2fbd421139ce3c29": "Wstecz",
   "c4828c33d09ed09c": "Do przodu",
-  "18600b36873c0a35": "Strona główna T3 Code",
+  "1b8d12f1c3904289": [["appName"], " home"],
   "b1b6544a2908aef6": "Zgłoszenia",
   "883cb1fd1467ce6f": "Użycie",
   "aba2fe3ecdb4e1ed": [
@@ -22505,6 +22587,9 @@
   "ed6d7d499e49f776": ", pracuje",
   "e2d530b6975f1016": "Ukryj powiadomienie o aktualizacji dostawcy",
   "3cef7762c22f5fb1": "Ukryj do zmiany stanu dostawcy",
+  "b8c667c7ce3adae3": "No connected environments",
+  "53ae11ac35051433": ["+", ["count"], " more"],
+  "df1fb90eb9a77fbf": "Scheduled tasks",
   "689aaab6a2ebc383": ["Nowy wątek (", ["shortcut"], ")"],
   "fb3e47fd490abb12": "Wyczyść wyszukiwanie wątków",
   "dc86c8aff6df73a3": ["Nowy wątek w bieżącym projekcie: Shift+klik (", ["shortcut"], ")"],
@@ -23413,7 +23498,6 @@
   "5012753505e77a68": "Wejście",
   "28b61d66af6934a2": "Odczyt cache",
   "8a51da6d48b38844": "Zapis cache",
-  "0d0ebe731397aaf5": "Wyjście",
   "d1d1a52cef61e4ec": "Standard",
   "713e62905a105d79": "Szybki",
   "b451c62a2d45932a": "Ultra szybki",

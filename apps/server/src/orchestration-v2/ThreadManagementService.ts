@@ -76,6 +76,7 @@ import { cancelledBeforeStart, latestRestartContinuation } from "./RestartBackgr
 import { contextBoundaryOrdinal } from "./contextBoundary.ts";
 import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as OmThreadUsage from "../om/ThreadUsage.ts";
 import { ThreadWorktreeRestore } from "../workspace/restoreMissingWorktree.ts";
 import { checkOutput, outputRequestProblem } from "./runOutput.ts";
 import { routineSpan } from "@t3tools/shared/observability";
@@ -642,6 +643,7 @@ const make = Effect.gen(function* () {
   const legacyImporter = yield* LegacyV1ThreadImporter.LegacyV1ThreadImporter;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const receipts = yield* CommandReceiptStore.CommandReceiptStoreV2;
+  const omUsage = yield* OmThreadUsage.makeShellUsageEnricher;
   const worktreeRestore = yield* ThreadWorktreeRestore;
 
   const assertProviderInstanceEnabled: ThreadManagementServiceShape["assertProviderInstanceEnabled"] =
@@ -2010,13 +2012,21 @@ const make = Effect.gen(function* () {
     getThreadSnapshotWindow,
     getProjectThreadRecords,
     getAgentAwarenessSnapshot: orchestrator.getAgentAwarenessSnapshot,
-    getShellSnapshot: orchestrator.getShellSnapshot,
+    getShellSnapshot: Effect.fn("ThreadManagementService.getShellSnapshot")(function (options) {
+      return orchestrator.getShellSnapshot(options).pipe(Effect.flatMap(omUsage.enrichSnapshot));
+    }),
     listActiveSubagentThreadIds: orchestrator.listActiveSubagentThreadIds,
     countThreads: orchestrator.countThreads,
     listActiveShellIndex: orchestrator.listActiveShellIndex,
     listOlderSettledThreads: orchestrator.listOlderSettledThreads,
-    readShellSnapshot: orchestrator.readShellSnapshot,
-    getThreadShell: orchestrator.getThreadShell,
+    readShellSnapshot: Effect.fn("ThreadManagementService.readShellSnapshot")(function (options) {
+      return orchestrator
+        .readShellSnapshot(options)
+        .pipe(Effect.map((decode) => decode.pipe(Effect.flatMap(omUsage.enrichSnapshot))));
+    }),
+    getThreadShell: Effect.fn("ThreadManagementService.getThreadShell")(function (threadId) {
+      return orchestrator.getThreadShell(threadId).pipe(Effect.flatMap(omUsage.enrichShell));
+    }),
     listAppOwnedChildThreadIds: Effect.fn("ThreadManagementService.listAppOwnedChildThreadIds")(
       function (threadId) {
         return ensureProjectionTranscript(threadId).pipe(

@@ -78,6 +78,7 @@ import { showMoreOlderSettled } from "../../state/olderSettledShelf";
 import { useThreadRowLayout } from "../threads/thread-row-layout";
 import {
   ThreadListV2PendingRow,
+  ThreadListV2ProjectGroupHeader,
   ThreadListV2Row,
   ThreadListV2SettledShelfHeader,
   ThreadListV2ShowMoreRow,
@@ -94,6 +95,8 @@ import {
   type ThreadListV2ListItem,
 } from "../threads/threadListV2";
 import { useThreadListV2ShelfPreferences } from "../threads/use-thread-list-v2-shelf-preferences";
+import { buildThreadListV2ProjectGrouping } from "../threads/omProjectGroups";
+import { useOmProjectGroupingPreferences } from "../threads/use-om-project-grouping-preferences";
 import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
 import {
   buildHomeProjectScopes,
@@ -360,6 +363,16 @@ export function HomeScreen(props: HomeScreenProps) {
     pickableProjectGroups(projectScopes),
     v2ProjectScopeKey,
   );
+  // OM Code: project headers over the active block, except when the list is
+  // already scoped to one project.
+  const omProjectGrouping = useOmProjectGroupingPreferences();
+  const v2ProjectGrouping =
+    omProjectGrouping.groupByProject && v2ScopedProjectGroup === null
+      ? buildThreadListV2ProjectGrouping({
+          scopes: projectScopes,
+          collapsedKeys: omProjectGrouping.collapsedKeys,
+        })
+      : null;
   const threadSearch = useThreadSearch(
     searchEnvironmentIds,
     props.searchQuery,
@@ -453,6 +466,7 @@ export function HomeScreen(props: HomeScreenProps) {
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
+    projectGrouping: v2ProjectGrouping,
   });
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
@@ -538,6 +552,14 @@ export function HomeScreen(props: HomeScreenProps) {
           disabled={item.disabled}
           expanded={item.expanded}
           onToggle={toggleSettledShelf}
+        />
+      );
+    }
+    if (item.type === "v2-project-group") {
+      return (
+        <ThreadListV2ProjectGroupHeader
+          item={item}
+          onToggle={omProjectGrouping.toggleGroupCollapsed}
         />
       );
     }
@@ -714,6 +736,8 @@ export function HomeScreen(props: HomeScreenProps) {
       {listHeader}
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
+          groupByProject={omProjectGrouping.groupByProject}
+          onToggleGroupByProject={omProjectGrouping.toggleGroupByProject}
           gutter={sidebarSurface ? 8 : 0}
           environments={props.environments}
           projects={pickableProjectGroups(

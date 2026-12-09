@@ -1,4 +1,5 @@
 import * as NodeNet from "node:net";
+import * as NodeOS from "node:os";
 
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -166,12 +167,32 @@ export const make = () => {
     );
   });
 
+  // macOS lets a wildcard bind share a port with a listener on one LAN address, which then
+  // shadows the wildcard server there; Linux rejects that bind. Probe own addresses directly.
+  const isPortAvailableOnWildcard = Effect.fn("Net.isPortAvailableOnWildcard")(function* (
+    port: number,
+  ): Effect.fn.Return<boolean> {
+    const ownAddresses = Object.values(NodeOS.networkInterfaces())
+      .flatMap((entries) => entries ?? [])
+      .filter((entry) => !entry.internal)
+      .map((entry) => entry.address);
+    const listeners = yield* Effect.forEach(
+      ownAddresses,
+      (address) => hasListenerOnHost(port, address),
+      { concurrency: "unbounded" },
+    );
+    if (listeners.some(Boolean)) {
+      return false;
+    }
+    return yield* isPortAvailableOnLoopback(port);
+  });
+
   const isPortAvailableForHost = Effect.fn("Net.isPortAvailableForHost")(function* (
     port: number,
     host: string | undefined,
   ): Effect.fn.Return<boolean> {
     if (host === undefined || isWildcardHost(host) || host === "") {
-      return yield* isPortAvailableOnLoopback(port);
+      return yield* isPortAvailableOnWildcard(port);
     }
     if (listensOnLoopback(host) && !(yield* isPortAvailableOnLoopback(port))) {
       return false;
@@ -239,7 +260,7 @@ export const make = () => {
       // A wildcard bind can succeed while another address family owns the localhost port.
       for (let attempt = 0; attempt < WILDCARD_PORT_ATTEMPTS; attempt += 1) {
         const port = yield* reserveLoopbackPort(wildcardHost);
-        if (yield* isPortAvailableOnLoopback(port)) return port;
+        if (yield* isPortAvailableOnWildcard(port)) return port;
       }
       return yield* new NetError({ message: "Failed to find an available wildcard port" });
     }),

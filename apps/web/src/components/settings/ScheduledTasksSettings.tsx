@@ -370,6 +370,19 @@ export function ScheduledRelativeLabel(props: { value: string | null }) {
   return relativeLabel(props.value, Date.parse(`${nowMinute}:00.000Z`), messages);
 }
 
+export function ScheduledTaskRunState({ task }: { readonly task: ScheduledTask }) {
+  const gt = useGT();
+  if (task.blockedByPolicy !== undefined) return task.blockedByPolicy;
+  if (!task.enabled) return gt`Paused`;
+  if (task.schedule.type === "webhook") return gt`Listening`;
+  if (!task.nextRunAt) return gt`Not scheduled`;
+  return (
+    <T>
+      Next run <ScheduledRelativeLabel value={task.nextRunAt} />
+    </T>
+  );
+}
+
 function deliveryOutcomeVariant(outcome: string) {
   if (outcome === "accepted") return "success";
   if (
@@ -539,8 +552,9 @@ const scheduledTaskCreatePermissionsAtom = environmentAtomList(
   serverEnvironment.upsertScheduledTask.permissionAtom,
 );
 
-const scheduledTasksListAtom = environmentAtomList("web-scheduled-tasks-list", (environmentId) =>
-  serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+export const scheduledTasksListAtom = environmentAtomList(
+  "web-scheduled-tasks-list",
+  (environmentId) => serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
 );
 
 function ScheduledTaskEnvironmentList({
@@ -1279,7 +1293,7 @@ function WebhookDeliveryMode({ environmentId }: { readonly environmentId: Enviro
   );
 }
 
-function ScheduledTaskEditorDialog({
+export function ScheduledTaskEditorDialog({
   initialEnvironmentId,
   task,
   onClose,
@@ -2299,7 +2313,7 @@ function ScheduledTaskEditorForm({
                 </div>
                 <ToggleGroup
                   multiple
-                  variant="outline"
+                  variant="primary"
                   size="sm"
                   aria-label={gt`Days to run`}
                   value={[...draft.weekdays].map(String)}

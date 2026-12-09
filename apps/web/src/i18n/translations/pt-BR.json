@@ -2549,6 +2549,7 @@
   "5f4b5c713e83e97f": "Terminais em execução",
   "cf8ae88059c0f90f": "Pull request",
   "aa9d6b9fc5e5238a": "Issues vinculadas",
+  "2ca32e16a77907b8": "Uso de tokens",
   "f6ee86dff72ea9ff": "Provedor",
   "bbb06b41a032f146": "Subagentes em execução",
   "62d0b7045746d0a3": "Tempo e status",
@@ -6467,6 +6468,7 @@
   "61baf378ec5ec79b": "Desafixar projeto",
   "518bcedca1107e81": "Fixar projeto",
   "48ac658eee08010e": "Configurações do projeto",
+  "cecab46651b1005f": "Project routines",
   "7bb1f03cc97c271a": "Falha ao adicionar o projeto",
   "26e917e1e9996511": "Caminhos no estilo Windows só são compatíveis com o Windows.",
   "2f2d2f8df1924538": "Caminhos relativos exigem um projeto ativo.",
@@ -7613,6 +7615,9 @@
   "b80b9f86f2172c46": "Todos os projetos",
   "7f1ecb85ce32596b": "Falha ao copiar o branch",
   "373e4ba119612e4e": "Falha ao copiar o ID da thread",
+  "f90bd14a4e3e6046": "Routines…",
+  "85b28dc8391592dd": "Rename",
+  "c584debc8512cbe6": "Remove project…",
   "98fc8937fe327596": "O título da thread não pode ficar vazio",
   "44d341907571bd4f": "Falha ao renomear a thread",
   "19180f7cff28da58": "Falha ao concluir a thread",
@@ -8852,6 +8857,77 @@
   "3c508acf751e65ff": "Conteúdo gravado depois",
   "d3d4906c67de01ee": "Explorador de Arquivos",
   "3a046338454e5d36": "Arquivos",
+  "4ca2baf7556ee2af": "Waiting for input",
+  "ebddd0c563a80590": [
+    "Delete routine \"",
+    ["title"],
+    "\"?\nIt stops running. Threads it already started stay."
+  ],
+  "7c9dedec4484cac1": "Could not update routine",
+  "658e08b27c9e0eeb": "Última execução",
+  "5e2eb34bf839f05f": "Runs in",
+  "f5c63577e3b049cb": ["Pausar ", ["title"]],
+  "12dba92e457057bd": ["Retomar ", ["title"]],
+  "8e922e5211799412": ["Ações de ", ["title"]],
+  "ea2188c09f0081e2": [
+    "Routines · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "822bbc9cb655c83e": "Prompts that run on a schedule. Each run starts a new thread, listed under Routines in this project.",
+  "ae43c3d57b78ba13": "Connect the environment this project runs on to manage its routines.",
+  "383a231c4080e5fc": "No routines yet",
+  "b6ff94dfe433b321": "Create one to run a prompt daily, on weekdays, every few minutes, or once.",
+  "3b96e2f9532b9da4": "Loading routines…",
+  "8272df41afe18a4d": [
+    "Could not load routines: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "f25c44f01964f42d": "New routine",
+  "4cb546c7fcd2ea84": [
+    "Last run ",
+    {
+      "i": 1,
+      "t": "ScheduledRelativeLabel"
+    }
+  ],
+  "955779a0f820e716": "Not run yet",
+  "f5b66c481aa3e4df": "Editar",
+  "3fe420ed9b5bdb75": "Executar agora",
+  "aba29e77e52bca46": "Delete",
+  "86cc17e181b4d059": ["Routines in ", ["project"]],
+  "302d07222bb423de": ["Project actions for ", ["project"]],
+  "84f06b152269a680": [["activeCount"], " active of ", ["totalCount"], " runs"],
+  "22550dcb96412713": "Manage routines",
+  "016a8894ec3445da": "Ungroup threads",
+  "ffeb00dd98bc87fb": "Group threads by project",
+  "aed763efb0a6d555": "New thread",
+  "06acd5c3fbc29b5a": "Routines",
+  "946196e49bad6204": "Settled",
+  "64df60535cc9a898": "Manage routines",
+  "84f46bbfb6d142e3": "Entrada",
+  "2ac4581ab9426a1f": "  cached",
+  "0d0ebe731397aaf5": "Saída",
+  "0f330da294c19a03": "  reasoning",
+  "0a5c2d1a03876bbb": "Turns",
+  "a31e6818fdad9a08": "Est. cost",
+  "354ea2435a38c9a8": "unpriced",
+  "63ea52094700a591": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " turn used a model without a known rate."],
+        "other": [["count"], " turns used a model without a known rate."]
+      }
+    ]
+  ],
+  "bd373a30e384b7aa": "API-equivalent estimate from model rates. Subscription plans bill separately.",
   "76711c22a3f59fcb": "A API da área de transferência não está disponível ao copiar o relatório de erro.",
   "7a679c7892b828b7": "Falha ao copiar o relatório de erro para a área de transferência.",
   "207c38a9d85f6d9a": "Ocorreu um erro inesperado no roteador.",
@@ -10230,8 +10306,6 @@
   "3077560fdab78024": "Gerenciar tarefas agendadas",
   "381a989d1c911bf6": ["Editar ", ["title"]],
   "c45431083208136c": ["Executar ", ["title"], " agora"],
-  "f5c63577e3b049cb": ["Pausar ", ["title"]],
-  "12dba92e457057bd": ["Retomar ", ["title"]],
   "4a98174d589dc462": [
     "próxima ",
     {
@@ -10242,7 +10316,6 @@
   "768f1e16f55ea307": "pausada",
   "ac242b57dbfa5259": "Gerenciar tarefas agendadas",
   "d93c0db04f4c8e46": "Editar automação",
-  "3fe420ed9b5bdb75": "Executar agora",
   "8fb82cd39825c13e": [
     "Não foi possível carregar as automações: ",
     {
@@ -10704,6 +10777,13 @@
   "5b30ae788fdc4fd0": "Enviando…",
   "835b802a3c6cb7ef": [
     "Baixar ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "0382861f045492b5": [
+    "Sent by ",
     {
       "i": 1,
       "v": "v"
@@ -11431,7 +11511,7 @@
   "5d941e754e3b1b2f": "Adiada",
   "4a837115df4980bb": "Despertando...",
   "623ede11df14bf5a": ["Concluída ", ["time"]],
-  "8a93e58d6891b837": "Concluída",
+  "8a93e58d6891b837": "Settled",
   "6f1c7414253a4eeb": "Reabrindo...",
   "728c07da35340d07": "Reabrir",
   "a94e98bb5f6ae323": "Despertada após o adiamento",
@@ -12925,7 +13005,13 @@
     ]
   ],
   "e91952ce5869d80c": "agora",
-  "edf393ff951b533a": "Boas-vindas ao T3 Code",
+  "851f15eec2ea8e4e": [
+    "Welcome to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "85e54785ad23f0a9": [
     "Configurando",
     " ",
@@ -16442,7 +16528,6 @@
   "28ae40441a7b3ab3": [["platform"], " disponível em alguns"],
   "d12a179efc5bf053": [["platform"], " indisponível"],
   "66d57dda38bd60f6": "Não configurado nesta máquina.",
-  "f5b66c481aa3e4df": "Editar",
   "3b20ef0670ae4b0b": "Máquina via SSH",
   "121ccffacb6b8c6d": "Expo Simulators",
   "130b55a1410a8030": "Pool do Simlock (alfa)",
@@ -18314,6 +18399,8 @@
   "3fd00c81db91d7e3": ["Remover filtro ", ["number"]],
   "0b55e124bf2b5da8": ["Teste do filtro ", ["number"]],
   "19b2368587d9f9dc": ["Valor do filtro ", ["number"]],
+  "93efe2d31392f93f": "Pausada",
+  "1c4e8f979f5fe1f0": "Aguardando",
   "73bdcde8e15c5551": "Seleção indisponível",
   "6127c8cf5b30f592": "Tarefa indisponível",
   "3061e50bc3dcb4ed": "Esta tarefa foi excluída ou pertence a outro projeto. Verifique o filtro de projeto.",
@@ -18325,10 +18412,7 @@
   "5c31830a0107114a": ["Excluir \"", ["title"], "\"?"],
   "916cac37cfe13e64": "Isso não pode ser desfeito.",
   "b0526919863fa87e": "Não foi possível atualizar a tarefa agendada",
-  "93efe2d31392f93f": "Pausada",
-  "1c4e8f979f5fe1f0": "Aguardando",
   "9eef6c4b1c023fee": ["Ativar ", ["title"]],
-  "8e922e5211799412": ["Ações de ", ["title"]],
   "8b56e0605e19e3dc": "Execução agendada",
   "f0d49fad92e40d2e": "Prompt enviado ao agente",
   "bb1b44f68d7576b1": "Execução agendada para quando a janela fechar; nenhuma execução iniciada ainda.",
@@ -18433,9 +18517,6 @@
   "732147fca729ea83": "Criar tarefa",
   "5baf27d764acc26d": "Executa só quando todos os filtros correspondem. As outras requisições são registradas como filtradas. Separe os valores de “é um de” com vírgulas; um valor não pode conter vírgula.",
   "1abe7fdace9bed26": "Adicionar filtro",
-  "ce5c81a41b72193a": "Nova tarefa",
-  "58d9625d53534eab": "Nenhum ambiente disponível",
-  "5a8eb023f363e0d8": "Conecte um ambiente para gerenciar tarefas agendadas.",
   "8273d53bd6a6f665": [
     "Próxima execução ",
     {
@@ -18443,6 +18524,9 @@
       "i": 1
     }
   ],
+  "ce5c81a41b72193a": "Nova tarefa",
+  "58d9625d53534eab": "Nenhum ambiente disponível",
+  "5a8eb023f363e0d8": "Conecte um ambiente para gerenciar tarefas agendadas.",
   "f2a687289f3b3c81": "Entregas",
   "fdf273ca647a967f": "Excluir",
   "bb8f728be563f991": [
@@ -19777,7 +19861,6 @@
   "412ef0a0a8c7d228": "Ative uma regra de limpeza para usar isto.",
   "78b926809086135f": "Excluindo…",
   "13d078f8b571281a": "Excluir agora",
-  "658e08b27c9e0eeb": "Última execução",
   "4b2f52e1b5de48cb": "Atualize os ambientes selecionados para usar a limpeza de armazenamento ou escolha uma máquina que a suporte.",
   "322ac4ef68a717f0": "Misto entre as máquinas selecionadas",
   "5fbcb53641bf6fa4": "Atualize as máquinas selecionadas para configurar a limpeza de worktrees do projeto.",
@@ -20412,7 +20495,6 @@
   "a836a4f621b15434": "Apple Speech (indisponível)",
   "b12c91a8ad1a965e": "Gerenciar OpenRouter",
   "f08f50f15e5fb4d4": "Gerenciar chave",
-  "84f46bbfb6d142e3": "Entrada",
   "c24ee4d1a8a1787a": "A entrada de voz usa o primeiro microfone conectado desta lista.",
   "6b881c141776e1a9": "Atalho de ditado",
   "e8cf331376ab432d": "Modo do atalho de ditado",
@@ -20918,7 +21000,7 @@
   "5d79960ab601b701": "Escolher atalho",
   "2fbd421139ce3c29": "Voltar",
   "c4828c33d09ed09c": "Avançar",
-  "18600b36873c0a35": "Início do T3 Code",
+  "1b8d12f1c3904289": [["appName"], " home"],
   "b1b6544a2908aef6": "Issues",
   "883cb1fd1467ce6f": "Uso",
   "aba2fe3ecdb4e1ed": [
@@ -20983,6 +21065,9 @@
   "ed6d7d499e49f776": ", trabalhando",
   "e2d530b6975f1016": "Dispensar aviso de atualização do provedor",
   "3cef7762c22f5fb1": "Dispensar até o status do provedor mudar",
+  "b8c667c7ce3adae3": "No connected environments",
+  "53ae11ac35051433": ["+", ["count"], " more"],
+  "df1fb90eb9a77fbf": "Scheduled tasks",
   "689aaab6a2ebc383": ["Nova thread (", ["shortcut"], ")"],
   "fb3e47fd490abb12": "Limpar pesquisa de threads",
   "dc86c8aff6df73a3": ["Nova thread no projeto atual: Shift+clique (", ["shortcut"], ")"],
@@ -21823,7 +21908,6 @@
   "5012753505e77a68": "Entrada",
   "28b61d66af6934a2": "Leitura de cache",
   "8a51da6d48b38844": "Gravação de cache",
-  "0d0ebe731397aaf5": "Saída",
   "d1d1a52cef61e4ec": "Padrão",
   "713e62905a105d79": "Rápido",
   "b451c62a2d45932a": "Ultrarrápido",
@@ -21874,7 +21958,7 @@
     },
     ":"
   ],
-  "d94eb9ab3201b641": "Excluir",
+  "d94eb9ab3201b641": "Delete",
   "84c900d1ae72adc6": "Salvar",
   "5912d817be03247a": "O arquivo mudou no disco enquanto você editava. Salvar substitui essa alteração.",
   "0b1e6f5608826387": "Carregar o arquivo e descartar minhas alterações",

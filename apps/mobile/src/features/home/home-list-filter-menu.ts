@@ -39,6 +39,8 @@ export function buildHomeListFilterMenuItems(
     readonly selectedProjectKey: string | null;
     readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
     readonly onProjectChange: (projectKey: string | null) => void;
+    readonly groupByProject?: boolean;
+    readonly onToggleGroupByProject?: () => void;
   },
   resolve: MessageResolver = m,
 ): AppBarMenuItem[] {
@@ -86,5 +88,13 @@ export function buildHomeListFilterMenuItems(
     });
   }
 
+  if (props.onToggleGroupByProject) {
+    items.push({
+      id: "om:group-by-project",
+      title: resolve(msg("Group by project")),
+      selected: props.groupByProject === true,
+      onPress: props.onToggleGroupByProject,
+    });
+  }
   return items;
 }

@@ -247,7 +247,7 @@ const makeCheckpointFixture = Effect.fn("makeCheckpointFixture")(function* (
 
 it.effect.each(["interrupt", "timeout", "success"] as const)(
   "checkpoint bulk staging cleans operation-owned packs after $0 and can retry",
-  (stop) =>
+  (stop, ctx) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -331,6 +331,8 @@ it.effect.each(["interrupt", "timeout", "success"] as const)(
           ),
         ),
       );
+      // Some Git builds, such as Apple Git 2.54, store the large blob loose instead of in a pack.
+      if (!(yield* fs.exists(path.join(objectDirectory, "pack")))) return ctx.skip();
       const packs = (yield* fs.readDirectory(path.join(objectDirectory, "pack"))).filter(
         (name) => name.startsWith("tmp_pack_") && name !== "tmp_pack_other_operation",
       );

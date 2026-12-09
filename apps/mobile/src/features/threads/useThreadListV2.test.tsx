@@ -94,6 +94,38 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
     expect(seen.at(-1)!.items).toBe(initial.items);
   }
 
+  const projectGrouping = {
+    groupOf: () => ({ key: "om-project", title: "OM project", project: null }),
+    order: ["om-project"],
+    collapsedKeys: new Set<string>(),
+  };
+  const groupedInput = { ...input, projectGrouping };
+  await act(async () => root.render(<Probe input={groupedInput} tab="chats" />));
+  const grouped = seen.at(-1)!;
+  expect(grouped.layout).toBe(initial.layout);
+  expect(grouped.items.find((item) => item.type === "v2-project-group")).toMatchObject({
+    groupKey: "om-project",
+    collapsed: false,
+  });
+  await act(async () => root.render(<Probe input={groupedInput} tab="settings" />));
+  expect(seen.at(-1)!.items).toBe(grouped.items);
+  await act(async () =>
+    root.render(
+      <Probe
+        input={{
+          ...groupedInput,
+          projectGrouping: { ...projectGrouping, collapsedKeys: new Set(["om-project"]) },
+        }}
+        tab="chats"
+      />,
+    ),
+  );
+  const collapsed = seen.at(-1)!;
+  expect(collapsed.items.find((item) => item.type === "v2-project-group")).toMatchObject({
+    collapsed: true,
+  });
+  expect(collapsed.items.filter((item) => item.type === "v2-thread")).toHaveLength(10);
+
   const nextMinute = { ...input, now: "2026-01-02T00:01:00.000Z" };
   await act(async () => root.render(<Probe input={nextMinute} tab="chats" />));
   expect(seen.at(-1)!.layout).toBe(initial.layout);

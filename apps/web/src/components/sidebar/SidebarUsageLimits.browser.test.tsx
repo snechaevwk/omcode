@@ -72,6 +72,7 @@ vi.mock("../../state/server", async () => {
   };
 });
 vi.mock("./SidebarThreadUndoNotice", () => ({ SidebarThreadUndoNotice: () => null }));
+vi.mock("./SidebarScheduledTasksPreview", () => ({ SidebarScheduledTasksPreview: () => null }));
 vi.mock("./SidebarHostPressureWarning", () => ({ SidebarHostPressureWarning: () => null }));
 vi.mock("./SidebarProviderUpdatePill", () => ({ SidebarProviderUpdatePill: () => null }));
 vi.mock("./SidebarUpdatePill", () => ({

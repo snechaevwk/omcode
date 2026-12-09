@@ -66,6 +66,7 @@ import { useThreadSelectionStore } from "../threadSelectionStore";
 import { readLocalApi } from "../localApi";
 import type { Project } from "../types";
 import Sidebar from "./Sidebar";
+import { useSidebarGroupingStore } from "../om/sidebarProjectGroups";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SidebarProvider, useSidebar } from "./ui/sidebar";
@@ -988,6 +989,9 @@ describe("sidebar selection menu", () => {
 describe("sidebar settled pagination", () => {
   it("keeps the viewport in place when showing more settled threads", async () => {
     using stack = new DisposableStack();
+    const grouping = useSidebarGroupingStore.getState();
+    stack.defer(() => useSidebarGroupingStore.setState(grouping));
+    useSidebarGroupingStore.getState().setGroupByProject(false);
     const style = document.createElement("style");
     style.textContent = appCss;
     document.head.append(style);
@@ -1079,79 +1083,94 @@ describe("sidebar settled pagination", () => {
     expect(screen.container.querySelectorAll("[data-thread-item]")).toHaveLength(loadedRows);
   });
 
-  it("retries a failed page without revealing another one", async () => {
-    // Threads below `loaded` are listed; a page past them fails while `failing` is set.
-    let loaded = 0;
-    let failing = false;
-    const originalShelf = vi.mocked(shelfHooks.useOlderSettledShelf).getMockImplementation()!;
-    using _shelf = vi.spyOn(shelfHooks, "useOlderSettledShelf").mockImplementation((input) => {
-      const [, setVersion] = useState(0);
-      if (!failing) loaded = Math.max(loaded, input.visibleCount);
-      return {
-        ...originalShelf(input),
-        isListed: (thread) => Number(thread.id.split("-")[1]) < loaded,
-        failed: input.visibleCount > loaded,
-        retry: () => {
-          if (input.visibleCount <= loaded) return;
-          failing = false;
-          setVersion((version) => version + 1);
-        },
-      };
-    });
-    const activeProject = project("active");
-    const threads = Array.from({ length: 70 }, (_, index) =>
-      makeThreadFixture({
-        environmentId: activeProject.environmentId,
-        projectId: activeProject.id,
-        id: ThreadId.make(`settled-${String(index).padStart(2, "0")}`),
-        title: `Settled thread ${index}`,
-        settledOverride: "settled",
-        settledAt: "2026-01-01T00:00:00.000Z",
-      }),
-    );
-    vi.mocked(useProjects).mockReturnValue([activeProject]);
-    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
-    vi.mocked(useServerConfigs).mockReturnValue(
-      new Map([
-        [
-          activeProject.environmentId,
-          {
-            scratchWorkspaceRoot: null,
-            shellThreadFamilies: false,
-          } as unknown as EnvironmentServerConfig,
-        ],
-      ]),
-    );
-    await using screen = await render(
-      <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-      </SidebarProvider>,
-    );
-    const shelf = screen.container.querySelector<HTMLElement>(
-      '[data-sidebar-row="shelf:settled"]',
-    )!;
-    if (shelf.getAttribute("aria-expanded") === "false") await act(() => shelf.click());
-    const settledRows = () =>
-      screen.container.querySelectorAll(
-        '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
-      ).length;
-    const retryButton = screen.getByRole("button", {
-      name: "Could not load older threads. Retry",
-      exact: true,
-    });
-    const moreButton = screen.getByRole("button", { name: /^Show \d+ more$/ });
+  it.each([false, true])(
+    "retries a failed page without revealing another one (grouped: %s)",
+    async (groupByProject) => {
+      using stack = new DisposableStack();
+      const grouping = useSidebarGroupingStore.getState();
+      stack.defer(() => useSidebarGroupingStore.setState(grouping));
+      useSidebarGroupingStore.setState({
+        groupByProject,
+        collapsedGroupKeys: {},
+        expandedSettledGroupKeys: {},
+      });
+      // Threads below `loaded` are listed; a page past them fails while `failing` is set.
+      let loaded = 0;
+      let failing = false;
+      const originalShelf = vi.mocked(shelfHooks.useOlderSettledShelf).getMockImplementation()!;
+      using _shelf = vi.spyOn(shelfHooks, "useOlderSettledShelf").mockImplementation((input) => {
+        const [, setVersion] = useState(0);
+        if (!failing) loaded = Math.max(loaded, input.visibleCount);
+        return {
+          ...originalShelf(input),
+          isListed: (thread) => Number(thread.id.split("-")[1]) < loaded,
+          failed: input.visibleCount > loaded,
+          retry: () => {
+            if (input.visibleCount <= loaded) return;
+            failing = false;
+            setVersion((version) => version + 1);
+          },
+        };
+      });
+      const activeProject = project("active");
+      const threads = Array.from({ length: 70 }, (_, index) =>
+        makeThreadFixture({
+          environmentId: activeProject.environmentId,
+          projectId: activeProject.id,
+          id: ThreadId.make(`settled-${String(index).padStart(2, "0")}`),
+          title: `Settled thread ${index}`,
+          settledOverride: "settled",
+          settledAt: "2026-01-01T00:00:00.000Z",
+        }),
+      );
+      vi.mocked(useProjects).mockReturnValue([activeProject]);
+      vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+      vi.mocked(useServerConfigs).mockReturnValue(
+        new Map([
+          [
+            activeProject.environmentId,
+            {
+              scratchWorkspaceRoot: null,
+              shellThreadFamilies: false,
+            } as unknown as EnvironmentServerConfig,
+          ],
+        ]),
+      );
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+      if (groupByProject) {
+        await userEvent.click(
+          screen.container.querySelector<HTMLElement>("[data-om-project-group] button")!,
+        );
+        await userEvent.click(screen.getByText("Settled", { exact: true }));
+      } else {
+        const shelf = screen.container.querySelector<HTMLElement>(
+          '[data-sidebar-row="shelf:settled"]',
+        )!;
+        if (shelf.getAttribute("aria-expanded") === "false") await act(() => shelf.click());
+      }
+      const settledRows = () => screen.container.querySelectorAll("[data-thread-item]").length;
+      const retryButton = screen.getByRole("button", {
+        name: "Could not load older threads. Retry",
+        exact: true,
+      });
+      const moreButton = screen.getByRole("button", { name: /^Show \d+ more$/ });
 
-    await expect.element(moreButton).toBeInTheDocument();
-    expect(settledRows()).toBe(10);
+      await expect.element(moreButton).toBeInTheDocument();
+      expect(settledRows()).toBe(10);
 
-    failing = true;
-    await act(() => (moreButton.element() as HTMLButtonElement).click());
-    await expect.element(retryButton).toBeInTheDocument();
-    expect(settledRows()).toBe(10);
-    await act(() => (retryButton.element() as HTMLButtonElement).click());
-    await expect.element(moreButton).toBeInTheDocument();
-    expect(settledRows()).toBe(35);
-  });
+      failing = true;
+      await act(() => (moreButton.element() as HTMLButtonElement).click());
+      await expect.element(retryButton).toBeInTheDocument();
+      expect(settledRows()).toBe(10);
+      await act(() => (retryButton.element() as HTMLButtonElement).click());
+      await expect.element(moreButton).toBeInTheDocument();
+      expect(settledRows()).toBe(35);
+    },
+  );
 });
 
 async function useDesktopViewport() {
@@ -1210,6 +1229,7 @@ describe("sidebar thread card layout", () => {
           "terminals",
           "pullRequest",
           "issues",
+          "usage",
           "agents",
           "spacer",
           "time",
@@ -1259,6 +1279,7 @@ describe("sidebar thread card layout", () => {
           "subagents",
           "pullRequest",
           "issues",
+          "usage",
         ],
         keep: ["middle", "bottom"],
       },
@@ -1446,6 +1467,15 @@ describe("sidebar thread card layout", () => {
           },
         }),
         ...(state === "linked" && {
+          usage: {
+            turns: 1,
+            inputTokens: 1000,
+            cachedInputTokens: 400,
+            outputTokens: 200,
+            reasoningTokens: 50,
+            estimatedCostUsd: 0.02,
+            unpricedTurns: 0,
+          },
           pullRequests: [
             {
               host: "github.com",
@@ -1528,6 +1558,11 @@ describe("sidebar thread card layout", () => {
         ("reserved" in row ? row.reserved : heights)[index],
       );
       expect(overflowingParts(card), state).toEqual([]);
+      if (state === "linked") {
+        expect(card.textContent?.includes("1.20K ~$0.02")).toBe(
+          !("hidden" in layout && layout.hidden.includes("usage")),
+        );
+      }
       if ("top" in layout && layout.top.at(-1) === "time") {
         const inlineTime = card.querySelector(":scope > div:first-child > .tabular-nums");
         expect(inlineTime, `${state}: time outside the status slot`).toBeNull();

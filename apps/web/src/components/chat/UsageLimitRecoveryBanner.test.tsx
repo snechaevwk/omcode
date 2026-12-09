@@ -22,12 +22,17 @@ function bannerItem(resetAt: Date, timestampFormat: TimestampFormat = "24-hour")
 }
 
 describe("usageLimitRecoveryBannerItem", () => {
-  it.each([
-    ["12-hour", "Resets 5:30 PM"],
-    ["24-hour", "Resets 17:30"],
-  ] as const)("formats a same-day reset with the %s setting", (timestampFormat, expected) => {
+  it("formats a same-day reset with the 12-hour setting", () => {
     using _now = vi.spyOn(Date, "now").mockReturnValue(stoppedAt.getTime());
-    expect(bannerItem(new Date(2026, 9, 20, 17, 30), timestampFormat).description).toBe(expected);
+    // The day period is host-locale text ("PM", "p.m.", ...), so check only the 12-hour clock.
+    const description = bannerItem(new Date(2026, 9, 20, 17, 30), "12-hour").description;
+    expect(description).toMatch(/^Resets .*\b5:30\b/);
+    expect(description).not.toContain("17:30");
+  });
+
+  it("formats a same-day reset with the 24-hour setting", () => {
+    using _now = vi.spyOn(Date, "now").mockReturnValue(stoppedAt.getTime());
+    expect(bannerItem(new Date(2026, 9, 20, 17, 30), "24-hour").description).toBe("Resets 17:30");
   });
 
   it("names the day when the reset is tomorrow", () => {

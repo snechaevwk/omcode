@@ -10,6 +10,7 @@ import {
 import { T, useGT, useMessages } from "gt-react";
 import {
   BotIcon,
+  ChartNoAxesColumnIcon,
   ChevronDownIcon,
   ClockIcon,
   FolderIcon,
@@ -848,6 +849,7 @@ const ITEM_ICONS: Record<Exclude<SidebarRowItemId, "spacer">, typeof TypeIcon> =
   pullRequest: PullRequestGlyph.pullRequest,
   issues: IssueGlyph.issue,
   agents: CpuIcon,
+  usage: ChartNoAxesColumnIcon,
   time: ClockIcon,
 };
 

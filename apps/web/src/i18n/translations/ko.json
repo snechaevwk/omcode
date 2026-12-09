@@ -2239,6 +2239,7 @@
   "5f4b5c713e83e97f": "실행 중인 터미널",
   "cf8ae88059c0f90f": "풀 리퀘스트",
   "aa9d6b9fc5e5238a": "연결된 이슈",
+  "2ca32e16a77907b8": "토큰 사용량",
   "f6ee86dff72ea9ff": "제공자",
   "bbb06b41a032f146": "실행 중인 하위 에이전트",
   "62d0b7045746d0a3": "시간과 상태",
@@ -6011,6 +6012,7 @@
   "61baf378ec5ec79b": "프로젝트 고정 해제",
   "518bcedca1107e81": "프로젝트 고정",
   "48ac658eee08010e": "프로젝트 설정",
+  "cecab46651b1005f": "Project routines",
   "7bb1f03cc97c271a": "프로젝트를 추가하지 못했습니다",
   "26e917e1e9996511": "Windows 형식 경로는 Windows에서만 지원됩니다.",
   "2f2d2f8df1924538": "상대 경로를 사용하려면 활성 프로젝트가 필요합니다.",
@@ -7139,6 +7141,9 @@
   "b80b9f86f2172c46": "모든 프로젝트",
   "7f1ecb85ce32596b": "브랜치를 복사하지 못했습니다",
   "373e4ba119612e4e": "스레드 ID를 복사하지 못했습니다",
+  "f90bd14a4e3e6046": "Routines…",
+  "85b28dc8391592dd": "Rename",
+  "c584debc8512cbe6": "Remove project…",
   "98fc8937fe327596": "스레드 제목은 비워 둘 수 없습니다",
   "44d341907571bd4f": "스레드 이름을 바꾸지 못했습니다",
   "19180f7cff28da58": "스레드를 정리하지 못했습니다",
@@ -8238,6 +8243,77 @@
   "3c508acf751e65ff": "변경 후 기록된 내용",
   "d3d4906c67de01ee": "파일 탐색기",
   "3a046338454e5d36": "파일",
+  "4ca2baf7556ee2af": "Waiting for input",
+  "ebddd0c563a80590": [
+    "Delete routine \"",
+    ["title"],
+    "\"?\nIt stops running. Threads it already started stay."
+  ],
+  "7c9dedec4484cac1": "Could not update routine",
+  "658e08b27c9e0eeb": "마지막 실행",
+  "5e2eb34bf839f05f": "Runs in",
+  "f5c63577e3b049cb": [["title"], " 일시 중지"],
+  "12dba92e457057bd": [["title"], " 재개"],
+  "8e922e5211799412": [["title"], " 작업"],
+  "ea2188c09f0081e2": [
+    "Routines · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "822bbc9cb655c83e": "Prompts that run on a schedule. Each run starts a new thread, listed under Routines in this project.",
+  "ae43c3d57b78ba13": "Connect the environment this project runs on to manage its routines.",
+  "383a231c4080e5fc": "No routines yet",
+  "b6ff94dfe433b321": "Create one to run a prompt daily, on weekdays, every few minutes, or once.",
+  "3b96e2f9532b9da4": "Loading routines…",
+  "8272df41afe18a4d": [
+    "Could not load routines: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "f25c44f01964f42d": "New routine",
+  "4cb546c7fcd2ea84": [
+    "Last run ",
+    {
+      "i": 1,
+      "t": "ScheduledRelativeLabel"
+    }
+  ],
+  "955779a0f820e716": "Not run yet",
+  "f5b66c481aa3e4df": "편집",
+  "3fe420ed9b5bdb75": "지금 실행",
+  "aba29e77e52bca46": "Delete",
+  "86cc17e181b4d059": ["Routines in ", ["project"]],
+  "302d07222bb423de": ["Project actions for ", ["project"]],
+  "84f06b152269a680": [["activeCount"], " active of ", ["totalCount"], " runs"],
+  "22550dcb96412713": "Manage routines",
+  "016a8894ec3445da": "Ungroup threads",
+  "ffeb00dd98bc87fb": "Group threads by project",
+  "aed763efb0a6d555": "New thread",
+  "06acd5c3fbc29b5a": "Routines",
+  "946196e49bad6204": "Settled",
+  "64df60535cc9a898": "Manage routines",
+  "84f46bbfb6d142e3": "입력",
+  "2ac4581ab9426a1f": "  cached",
+  "0d0ebe731397aaf5": "출력",
+  "0f330da294c19a03": "  reasoning",
+  "0a5c2d1a03876bbb": "Turns",
+  "a31e6818fdad9a08": "Est. cost",
+  "354ea2435a38c9a8": "unpriced",
+  "63ea52094700a591": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " turn used a model without a known rate."],
+        "other": [["count"], " turns used a model without a known rate."]
+      }
+    ]
+  ],
+  "bd373a30e384b7aa": "API-equivalent estimate from model rates. Subscription plans bill separately.",
   "76711c22a3f59fcb": "오류 보고서를 복사하는 중 클립보드 API를 사용할 수 없습니다.",
   "7a679c7892b828b7": "오류 보고서를 클립보드에 복사하지 못했습니다.",
   "207c38a9d85f6d9a": "예기치 않은 라우터 오류가 발생했습니다.",
@@ -9582,8 +9658,6 @@
   "3077560fdab78024": "예약된 작업 관리",
   "381a989d1c911bf6": [["title"], " 편집"],
   "c45431083208136c": ["지금 ", ["title"], " 실행"],
-  "f5c63577e3b049cb": [["title"], " 일시 중지"],
-  "12dba92e457057bd": [["title"], " 재개"],
   "4a98174d589dc462": [
     "다음 실행 ",
     {
@@ -9594,7 +9668,6 @@
   "768f1e16f55ea307": "일시 중지됨",
   "ac242b57dbfa5259": "예약된 작업 관리",
   "d93c0db04f4c8e46": "자동화 편집",
-  "3fe420ed9b5bdb75": "지금 실행",
   "8fb82cd39825c13e": [
     "자동화를 불러올 수 없습니다: ",
     {
@@ -10043,6 +10116,13 @@
       "v": "v"
     },
     " 다운로드"
+  ],
+  "0382861f045492b5": [
+    "Sent by ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "31c5a7eb89641aba": "여기서부터 편집",
   "918cd5477d0c0e9b": "전체 메시지 표시",
@@ -10734,7 +10814,7 @@
   "5d941e754e3b1b2f": "다시 알림 설정됨",
   "4a837115df4980bb": "깨우는 중...",
   "623ede11df14bf5a": [["time"], "에 정리됨"],
-  "8a93e58d6891b837": "정리됨",
+  "8a93e58d6891b837": "Settled",
   "6f1c7414253a4eeb": "정리 취소하는 중...",
   "728c07da35340d07": "정리 취소",
   "a94e98bb5f6ae323": "다시 알림에서 깨어남",
@@ -12187,7 +12267,13 @@
     ]
   ],
   "e91952ce5869d80c": "지금",
-  "edf393ff951b533a": "T3 Code에 오신 것을 환영합니다",
+  "851f15eec2ea8e4e": [
+    "Welcome to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "85e54785ad23f0a9": [
     {
       "t": "span",
@@ -15500,7 +15586,6 @@
   "28ae40441a7b3ab3": ["일부에서 ", ["platform"], " 사용 가능"],
   "d12a179efc5bf053": [["platform"], " 사용할 수 없음"],
   "66d57dda38bd60f6": "이 머신에 설정되지 않았습니다.",
-  "f5b66c481aa3e4df": "편집",
   "3b20ef0670ae4b0b": "SSH로 연결된 머신",
   "121ccffacb6b8c6d": "Expo Simulators",
   "130b55a1410a8030": "Simlock 풀(알파)",
@@ -17310,6 +17395,8 @@
   "3fd00c81db91d7e3": ["필터 ", ["number"], " 제거"],
   "0b55e124bf2b5da8": ["필터 ", ["number"], " 테스트"],
   "19b2368587d9f9dc": ["필터 ", ["number"], " 값"],
+  "93efe2d31392f93f": "일시 중지됨",
+  "1c4e8f979f5fe1f0": "수신 대기 중",
   "73bdcde8e15c5551": "사용할 수 없는 선택",
   "6127c8cf5b30f592": "작업을 사용할 수 없음",
   "3061e50bc3dcb4ed": "이 작업은 삭제되었거나 다른 프로젝트에 속해 있습니다. 프로젝트 필터를 확인하세요.",
@@ -17321,10 +17408,7 @@
   "5c31830a0107114a": ["\"", ["title"], "\"을(를) 삭제할까요?"],
   "916cac37cfe13e64": "이 작업은 되돌릴 수 없습니다.",
   "b0526919863fa87e": "예약된 작업을 업데이트할 수 없습니다",
-  "93efe2d31392f93f": "일시 중지됨",
-  "1c4e8f979f5fe1f0": "수신 대기 중",
   "9eef6c4b1c023fee": [["title"], " 사용"],
-  "8e922e5211799412": [["title"], " 작업"],
   "8b56e0605e19e3dc": "예약된 실행",
   "f0d49fad92e40d2e": "에이전트에 보낸 프롬프트",
   "bb1b44f68d7576b1": "창이 닫힐 때 실행이 예약되었으며 아직 시작된 실행이 없습니다.",
@@ -17427,9 +17511,6 @@
   "732147fca729ea83": "작업 만들기",
   "5baf27d764acc26d": "모든 필터가 일치할 때만 실행합니다. 다른 요청은 필터링됨으로 기록됩니다. “다음 중 하나” 값은 쉼표로 구분하며, 값에는 쉼표를 넣을 수 없습니다.",
   "1abe7fdace9bed26": "필터 추가",
-  "ce5c81a41b72193a": "새 작업",
-  "58d9625d53534eab": "사용 가능한 환경이 없습니다",
-  "5a8eb023f363e0d8": "예약된 작업을 관리하려면 환경을 연결하세요.",
   "8273d53bd6a6f665": [
     "다음 실행 ",
     {
@@ -17437,6 +17518,9 @@
       "i": 1
     }
   ],
+  "ce5c81a41b72193a": "새 작업",
+  "58d9625d53534eab": "사용 가능한 환경이 없습니다",
+  "5a8eb023f363e0d8": "예약된 작업을 관리하려면 환경을 연결하세요.",
   "f2a687289f3b3c81": "전송 기록",
   "fdf273ca647a967f": "삭제",
   "bb8f728be563f991": [
@@ -18741,7 +18825,6 @@
   "412ef0a0a8c7d228": "이 기능을 사용하려면 정리 규칙을 켜세요.",
   "78b926809086135f": "삭제 중…",
   "13d078f8b571281a": "지금 삭제",
-  "658e08b27c9e0eeb": "마지막 실행",
   "4b2f52e1b5de48cb": "저장 공간 정리를 사용하려면 선택한 환경을 업데이트하거나 이를 지원하는 머신을 선택하세요.",
   "322ac4ef68a717f0": "선택한 머신마다 다름",
   "5fbcb53641bf6fa4": "프로젝트 워크트리 정리를 구성하려면 선택한 머신을 업데이트하세요.",
@@ -19371,7 +19454,6 @@
   "a836a4f621b15434": "Apple Speech(사용할 수 없음)",
   "b12c91a8ad1a965e": "OpenRouter 관리",
   "f08f50f15e5fb4d4": "키 관리",
-  "84f46bbfb6d142e3": "입력",
   "c24ee4d1a8a1787a": "음성 입력은 이 목록에서 처음으로 연결된 마이크를 사용합니다.",
   "6b881c141776e1a9": "받아쓰기 단축키",
   "e8cf331376ab432d": "받아쓰기 단축키 모드",
@@ -19858,7 +19940,7 @@
   "5d79960ab601b701": "단축키 선택",
   "2fbd421139ce3c29": "뒤로",
   "c4828c33d09ed09c": "앞으로",
-  "18600b36873c0a35": "T3 Code 홈",
+  "1b8d12f1c3904289": [["appName"], " home"],
   "b1b6544a2908aef6": "이슈",
   "883cb1fd1467ce6f": "사용량",
   "aba2fe3ecdb4e1ed": [
@@ -19913,6 +19995,9 @@
   "ed6d7d499e49f776": ", 작업 중",
   "e2d530b6975f1016": "제공자 업데이트 알림 닫기",
   "3cef7762c22f5fb1": "제공자 상태가 바뀔 때까지 닫기",
+  "b8c667c7ce3adae3": "No connected environments",
+  "53ae11ac35051433": ["+", ["count"], " more"],
+  "df1fb90eb9a77fbf": "Scheduled tasks",
   "689aaab6a2ebc383": ["새 스레드(", ["shortcut"], ")"],
   "fb3e47fd490abb12": "스레드 검색어 지우기",
   "dc86c8aff6df73a3": ["현재 프로젝트에서 새 스레드: Shift+클릭(", ["shortcut"], ")"],
@@ -20687,7 +20772,6 @@
   "5012753505e77a68": "입력",
   "28b61d66af6934a2": "캐시 읽기",
   "8a51da6d48b38844": "캐시 쓰기",
-  "0d0ebe731397aaf5": "출력",
   "d1d1a52cef61e4ec": "표준",
   "713e62905a105d79": "빠름",
   "b451c62a2d45932a": "초고속",
@@ -20736,7 +20820,7 @@
     },
     "번째 줄:"
   ],
-  "d94eb9ab3201b641": "삭제",
+  "d94eb9ab3201b641": "Delete",
   "84c900d1ae72adc6": "저장",
   "5912d817be03247a": "편집하는 동안 디스크의 파일이 변경되었습니다. 저장하면 해당 변경 사항을 덮어씁니다.",
   "0b1e6f5608826387": "파일을 불러오고 내 변경 사항 버리기",

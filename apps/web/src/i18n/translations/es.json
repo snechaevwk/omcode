@@ -2555,6 +2555,7 @@
   "5f4b5c713e83e97f": "Terminales en ejecución",
   "cf8ae88059c0f90f": "Pull request",
   "aa9d6b9fc5e5238a": "Issues vinculadas",
+  "2ca32e16a77907b8": "Uso de tokens",
   "f6ee86dff72ea9ff": "Proveedor",
   "bbb06b41a032f146": "Subagentes en ejecución",
   "62d0b7045746d0a3": "Hora y estado",
@@ -6460,6 +6461,7 @@
   "61baf378ec5ec79b": "Desfijar proyecto",
   "518bcedca1107e81": "Fijar proyecto",
   "48ac658eee08010e": "Ajustes del proyecto",
+  "cecab46651b1005f": "Project routines",
   "7bb1f03cc97c271a": "No se pudo añadir el proyecto",
   "26e917e1e9996511": "Las rutas de estilo Windows solo son compatibles en Windows.",
   "2f2d2f8df1924538": "Las rutas relativas requieren un proyecto activo.",
@@ -7613,6 +7615,9 @@
   "b80b9f86f2172c46": "Todos los proyectos",
   "7f1ecb85ce32596b": "No se pudo copiar la rama",
   "373e4ba119612e4e": "No se pudo copiar el ID del hilo",
+  "f90bd14a4e3e6046": "Routines…",
+  "85b28dc8391592dd": "Rename",
+  "c584debc8512cbe6": "Remove project…",
   "98fc8937fe327596": "El título del hilo no puede estar vacío",
   "44d341907571bd4f": "No se pudo cambiar el nombre del hilo",
   "19180f7cff28da58": "No se pudo resolver el hilo",
@@ -8812,6 +8817,77 @@
   "3c508acf751e65ff": "Contenido registrado después",
   "d3d4906c67de01ee": "Explorador de archivos",
   "3a046338454e5d36": "Archivos",
+  "4ca2baf7556ee2af": "Waiting for input",
+  "ebddd0c563a80590": [
+    "Delete routine \"",
+    ["title"],
+    "\"?\nIt stops running. Threads it already started stay."
+  ],
+  "7c9dedec4484cac1": "Could not update routine",
+  "658e08b27c9e0eeb": "Última ejecución",
+  "5e2eb34bf839f05f": "Runs in",
+  "f5c63577e3b049cb": ["Pausar ", ["title"]],
+  "12dba92e457057bd": ["Reanudar ", ["title"]],
+  "8e922e5211799412": ["Acciones de ", ["title"]],
+  "ea2188c09f0081e2": [
+    "Routines · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "822bbc9cb655c83e": "Prompts that run on a schedule. Each run starts a new thread, listed under Routines in this project.",
+  "ae43c3d57b78ba13": "Connect the environment this project runs on to manage its routines.",
+  "383a231c4080e5fc": "No routines yet",
+  "b6ff94dfe433b321": "Create one to run a prompt daily, on weekdays, every few minutes, or once.",
+  "3b96e2f9532b9da4": "Loading routines…",
+  "8272df41afe18a4d": [
+    "Could not load routines: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "f25c44f01964f42d": "New routine",
+  "4cb546c7fcd2ea84": [
+    "Last run ",
+    {
+      "i": 1,
+      "t": "ScheduledRelativeLabel"
+    }
+  ],
+  "955779a0f820e716": "Not run yet",
+  "f5b66c481aa3e4df": "Editar",
+  "3fe420ed9b5bdb75": "Ejecutar ahora",
+  "aba29e77e52bca46": "Delete",
+  "86cc17e181b4d059": ["Routines in ", ["project"]],
+  "302d07222bb423de": ["Project actions for ", ["project"]],
+  "84f06b152269a680": [["activeCount"], " active of ", ["totalCount"], " runs"],
+  "22550dcb96412713": "Manage routines",
+  "016a8894ec3445da": "Ungroup threads",
+  "ffeb00dd98bc87fb": "Group threads by project",
+  "aed763efb0a6d555": "New thread",
+  "06acd5c3fbc29b5a": "Routines",
+  "946196e49bad6204": "Settled",
+  "64df60535cc9a898": "Manage routines",
+  "84f46bbfb6d142e3": "Entrada",
+  "2ac4581ab9426a1f": "  cached",
+  "0d0ebe731397aaf5": "Salida",
+  "0f330da294c19a03": "  reasoning",
+  "0a5c2d1a03876bbb": "Turns",
+  "a31e6818fdad9a08": "Est. cost",
+  "354ea2435a38c9a8": "unpriced",
+  "63ea52094700a591": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " turn used a model without a known rate."],
+        "other": [["count"], " turns used a model without a known rate."]
+      }
+    ]
+  ],
+  "bd373a30e384b7aa": "API-equivalent estimate from model rates. Subscription plans bill separately.",
   "76711c22a3f59fcb": "La API del portapapeles no está disponible al copiar el informe de error.",
   "7a679c7892b828b7": "No se pudo copiar el informe de error al portapapeles.",
   "207c38a9d85f6d9a": "Se produjo un error inesperado en el enrutador.",
@@ -10189,8 +10265,6 @@
   "3077560fdab78024": "Gestionar tareas programadas",
   "381a989d1c911bf6": ["Editar ", ["title"]],
   "c45431083208136c": ["Ejecutar ", ["title"], " ahora"],
-  "f5c63577e3b049cb": ["Pausar ", ["title"]],
-  "12dba92e457057bd": ["Reanudar ", ["title"]],
   "4a98174d589dc462": [
     "próxima ",
     {
@@ -10201,7 +10275,6 @@
   "768f1e16f55ea307": "en pausa",
   "ac242b57dbfa5259": "Gestionar tareas programadas",
   "d93c0db04f4c8e46": "Editar automatización",
-  "3fe420ed9b5bdb75": "Ejecutar ahora",
   "8fb82cd39825c13e": [
     "No se pudieron cargar las automatizaciones: ",
     {
@@ -10660,6 +10733,13 @@
   "5b30ae788fdc4fd0": "Enviando…",
   "835b802a3c6cb7ef": [
     "Descargar ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "0382861f045492b5": [
+    "Sent by ",
     {
       "i": 1,
       "v": "v"
@@ -11387,7 +11467,7 @@
   "5d941e754e3b1b2f": "Pospuesto",
   "4a837115df4980bb": "Reactivando...",
   "623ede11df14bf5a": ["Resuelto ", ["time"]],
-  "8a93e58d6891b837": "Resuelto",
+  "8a93e58d6891b837": "Settled",
   "6f1c7414253a4eeb": "Quitando de resueltos...",
   "728c07da35340d07": "Quitar de resueltos",
   "a94e98bb5f6ae323": "Reactivado tras posponer",
@@ -12891,7 +12971,13 @@
     ]
   ],
   "e91952ce5869d80c": "ahora",
-  "edf393ff951b533a": "Te damos la bienvenida a T3 Code",
+  "851f15eec2ea8e4e": [
+    "Welcome to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "85e54785ad23f0a9": [
     "Configurando",
     " ",
@@ -16395,7 +16481,6 @@
   "28ae40441a7b3ab3": [["platform"], " disponible en algunos"],
   "d12a179efc5bf053": [["platform"], " no disponible"],
   "66d57dda38bd60f6": "No configurado en esta máquina.",
-  "f5b66c481aa3e4df": "Editar",
   "3b20ef0670ae4b0b": "Máquina por SSH",
   "121ccffacb6b8c6d": "Simuladores de Expo",
   "130b55a1410a8030": "Pool de Simlock (alfa)",
@@ -18284,6 +18369,8 @@
   "3fd00c81db91d7e3": ["Quitar filtro ", ["number"]],
   "0b55e124bf2b5da8": ["Prueba del filtro ", ["number"]],
   "19b2368587d9f9dc": ["Valor del filtro ", ["number"]],
+  "93efe2d31392f93f": "En pausa",
+  "1c4e8f979f5fe1f0": "Escuchando",
   "73bdcde8e15c5551": "Selección no disponible",
   "6127c8cf5b30f592": "Tarea no disponible",
   "3061e50bc3dcb4ed": "Esta tarea se eliminó o pertenece a otro proyecto. Revisa el filtro de proyectos.",
@@ -18295,10 +18382,7 @@
   "5c31830a0107114a": ["¿Eliminar \"", ["title"], "\"?"],
   "916cac37cfe13e64": "Esta acción no se puede deshacer.",
   "b0526919863fa87e": "No se pudo actualizar la tarea programada",
-  "93efe2d31392f93f": "En pausa",
-  "1c4e8f979f5fe1f0": "Escuchando",
   "9eef6c4b1c023fee": ["Activar ", ["title"]],
-  "8e922e5211799412": ["Acciones de ", ["title"]],
   "8b56e0605e19e3dc": "Ejecución programada",
   "f0d49fad92e40d2e": "Prompt enviado al agente",
   "bb1b44f68d7576b1": "Ejecución programada para cuando se cierre la ventana; aún no se ha iniciado ninguna.",
@@ -18403,9 +18487,6 @@
   "732147fca729ea83": "Crear tarea",
   "5baf27d764acc26d": "Se ejecuta solo cuando coinciden todos los filtros. Las demás solicitudes se registran como filtradas. Separa los valores de «es uno de» con comas; un valor no puede contener una coma.",
   "1abe7fdace9bed26": "Añadir filtro",
-  "ce5c81a41b72193a": "Nueva tarea",
-  "58d9625d53534eab": "No hay entornos disponibles",
-  "5a8eb023f363e0d8": "Conecta un entorno para gestionar las tareas programadas.",
   "8273d53bd6a6f665": [
     "Próxima ejecución ",
     {
@@ -18413,6 +18494,9 @@
       "i": 1
     }
   ],
+  "ce5c81a41b72193a": "Nueva tarea",
+  "58d9625d53534eab": "No hay entornos disponibles",
+  "5a8eb023f363e0d8": "Conecta un entorno para gestionar las tareas programadas.",
   "f2a687289f3b3c81": "Entregas",
   "fdf273ca647a967f": "Eliminar",
   "bb8f728be563f991": [
@@ -19744,7 +19828,6 @@
   "412ef0a0a8c7d228": "Activa una regla de limpieza para usar esto.",
   "78b926809086135f": "Eliminando…",
   "13d078f8b571281a": "Eliminar ahora",
-  "658e08b27c9e0eeb": "Última ejecución",
   "4b2f52e1b5de48cb": "Actualiza los entornos seleccionados para usar la limpieza de almacenamiento, o elige una máquina que la admita.",
   "322ac4ef68a717f0": "Varía entre las máquinas seleccionadas",
   "5fbcb53641bf6fa4": "Actualiza las máquinas seleccionadas para configurar la limpieza de worktrees del proyecto.",
@@ -20383,7 +20466,6 @@
   "a836a4f621b15434": "Apple Speech (no disponible)",
   "b12c91a8ad1a965e": "Gestionar OpenRouter",
   "f08f50f15e5fb4d4": "Gestionar clave",
-  "84f46bbfb6d142e3": "Entrada",
   "c24ee4d1a8a1787a": "La entrada de voz usa el primer micrófono conectado de esta lista.",
   "6b881c141776e1a9": "Atajo de dictado",
   "e8cf331376ab432d": "Modo del atajo de dictado",
@@ -20890,7 +20972,7 @@
   "5d79960ab601b701": "Elegir atajo",
   "2fbd421139ce3c29": "Atrás",
   "c4828c33d09ed09c": "Adelante",
-  "18600b36873c0a35": "Inicio de T3 Code",
+  "1b8d12f1c3904289": [["appName"], " home"],
   "b1b6544a2908aef6": "Issues",
   "883cb1fd1467ce6f": "Uso",
   "aba2fe3ecdb4e1ed": [
@@ -20955,6 +21037,9 @@
   "ed6d7d499e49f776": ", en curso",
   "e2d530b6975f1016": "Descartar aviso de actualización del proveedor",
   "3cef7762c22f5fb1": "Descartar hasta que cambie el estado del proveedor",
+  "b8c667c7ce3adae3": "No connected environments",
+  "53ae11ac35051433": ["+", ["count"], " more"],
+  "df1fb90eb9a77fbf": "Scheduled tasks",
   "689aaab6a2ebc383": ["Nuevo hilo (", ["shortcut"], ")"],
   "fb3e47fd490abb12": "Borrar búsqueda de hilos",
   "dc86c8aff6df73a3": ["Nuevo hilo en el proyecto actual: Shift+clic (", ["shortcut"], ")"],
@@ -21799,7 +21884,6 @@
   "5012753505e77a68": "Entrada",
   "28b61d66af6934a2": "Lectura de caché",
   "8a51da6d48b38844": "Escritura de caché",
-  "0d0ebe731397aaf5": "Salida",
   "d1d1a52cef61e4ec": "Estándar",
   "713e62905a105d79": "Rápida",
   "b451c62a2d45932a": "Ultrarrápida",
@@ -21854,7 +21938,7 @@
     },
     ":"
   ],
-  "d94eb9ab3201b641": "Eliminar",
+  "d94eb9ab3201b641": "Delete",
   "84c900d1ae72adc6": "Guardar",
   "5912d817be03247a": "El archivo cambió en disco mientras lo editabas. Al guardar se reemplaza ese cambio.",
   "0b1e6f5608826387": "Cargar el archivo y descartar mis cambios",

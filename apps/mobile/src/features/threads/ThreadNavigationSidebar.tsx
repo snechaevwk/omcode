@@ -30,6 +30,8 @@ import { useProjects } from "../../state/entities";
 import { steadyNavigationThreadShellsAtom } from "../../state/threads";
 import { useThreadSearch } from "../../state/queries";
 import { useThreadListV2ShelfPreferences } from "./use-thread-list-v2-shelf-preferences";
+import { buildThreadListV2ProjectGrouping } from "./omProjectGroups";
+import { useOmProjectGroupingPreferences } from "./use-om-project-grouping-preferences";
 import { useThreadListNow } from "./use-thread-list-now";
 import { usePendingThreadOrder } from "../../state/thread-order";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
@@ -68,6 +70,7 @@ import { WorkspaceSidebarColumn } from "../layout/workspace/WorkspaceSidebarColu
 import { useThreadRowLayout } from "./thread-row-layout";
 import {
   ThreadListV2PendingRow,
+  ThreadListV2ProjectGroupHeader,
   ThreadListV2Row,
   ThreadListV2SettledShelfHeader,
   ThreadListV2ShowMoreRow,
@@ -239,6 +242,18 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   // identity; the hook keeps it stable.
   const threadSearchMatchByKey = useThreadListSearchMatches(threads, threadSearch);
   const selectedProjectKey = selectedProjectScope?.key ?? null;
+  const omProjectGrouping = useOmProjectGroupingPreferences();
+  const groupAllProjects = omProjectGrouping.groupByProject && selectedProjectScope === null;
+  const projectGrouping = useMemo(
+    () =>
+      groupAllProjects
+        ? buildThreadListV2ProjectGrouping({
+            scopes: projectScopes,
+            collapsedKeys: omProjectGrouping.collapsedKeys,
+          })
+        : null,
+    [groupAllProjects, omProjectGrouping.collapsedKeys, projectScopes],
+  );
   const projectByKey = useMemo(() => {
     const map = new Map<string, EnvironmentProject>();
     for (const project of projects) {
@@ -314,6 +329,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
+    projectGrouping,
   });
   const listItems: readonly SidebarListItem[] =
     settledShelfExpanded && threadListV2Layout.hiddenSettledCount > 0
@@ -552,6 +568,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
+      case "v2-project-group":
+        return (
+          <ThreadListV2ProjectGroupHeader
+            item={item}
+            pane="sidebar"
+            onToggle={omProjectGrouping.toggleGroupCollapsed}
+          />
+        );
       case "v2-show-more":
         return (
           <ThreadListV2ShowMoreRow
@@ -565,7 +589,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   };
   const header = (
     <WorkspaceListHeader
-      accessibilityLabel={gt`${{ appName: "T3 Code" }}, Threads`}
+      accessibilityLabel={gt`${{ appName: "OM Code" }}, Threads`}
       onOpenEnvironments={props.onOpenEnvironmentSettings}
       onOpenSettings={props.onOpenSettings}
       search={{
@@ -584,6 +608,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             selectedProjectKey,
             onEnvironmentChange: setSelectedEnvironmentId,
             onProjectChange: setSelectedProjectKey,
+            groupByProject: omProjectGrouping.groupByProject,
+            onToggleGroupByProject: omProjectGrouping.toggleGroupByProject,
           },
           messages,
         ),

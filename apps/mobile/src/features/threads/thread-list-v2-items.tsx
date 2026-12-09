@@ -94,6 +94,12 @@ import {
   type ThreadListV2Status,
 } from "./threadListV2";
 import { QueuedMessageIcon } from "./queued-message-icon";
+import type { ThreadListV2ProjectGroupListItem } from "./omProjectGroups";
+import { formatThreadUsageInline } from "@t3tools/client-runtime/om-thread-usage";
+import {
+  describeThreadStateCounts,
+  OM_THREAD_STATE_ORDER,
+} from "@t3tools/client-runtime/om-thread-states";
 import { shouldRecedeThreadRow } from "./thread-row-emphasis";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import {
@@ -532,6 +538,77 @@ export const ThreadListV2SettledShelfHeader = memo(function ThreadListV2SettledS
   props: ThreadListV2ShelfHeaderProps,
 ) {
   return <ThreadListV2ShelfHeader {...props} kind="settled" />;
+});
+
+/** OM Code: project header above that project's active rows; tap collapses. */
+export const ThreadListV2ProjectGroupHeader = memo(function ThreadListV2ProjectGroupHeader(props: {
+  readonly item: ThreadListV2ProjectGroupListItem;
+  readonly pane?: "screen" | "sidebar";
+  readonly onToggle: (groupKey: string) => void;
+}) {
+  const { item } = props;
+  const gt = useGT();
+  const sidebarPane = props.pane === "sidebar";
+  const mutedText = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary";
+  const titleText = sidebarPane ? "text-drawer-foreground" : "text-foreground";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}, ${describeThreadStateCounts(item.stateCounts)}`}
+      accessibilityHint={
+        item.collapsed ? gt`Expands this project's threads.` : gt`Collapses this project's threads.`
+      }
+      accessibilityState={{ expanded: !item.collapsed }}
+      onPress={() => props.onToggle(item.groupKey)}
+      className={cn(
+        "mb-1.5 flex-row items-center gap-1.5",
+        sidebarPane ? "px-3" : "px-5",
+        // Space and a rule keep each project's rows apart from the group above.
+        item.showDivider
+          ? cn("mt-5 border-t pt-3", sidebarPane ? "border-drawer-border" : "border-border")
+          : "mt-3",
+      )}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+    >
+      <SymbolView
+        name="chevron.down"
+        size={9}
+        tintColorClassName={sidebarPane ? "accent-drawer-foreground-muted" : "accent-icon-muted"}
+        type="monochrome"
+        style={{ transform: [{ rotate: item.collapsed ? "-90deg" : "0deg" }] }}
+      />
+      {item.project ? (
+        <ProjectFavicon
+          environmentId={item.project.environmentId}
+          faviconPath={item.project.faviconPath}
+          projectIcon={item.project.projectIcon}
+          size={13}
+          projectTitle={item.project.title}
+          workspaceRoot={item.project.workspaceRoot}
+        />
+      ) : null}
+      <Text
+        className={cn("flex-1 font-mono text-xs font-bold uppercase", titleText)}
+        numberOfLines={1}
+      >
+        {item.title}
+      </Text>
+      <Text className={cn("font-mono text-xs tabular-nums", mutedText)}>
+        {OM_THREAD_STATE_ORDER.filter((state) => item.stateCounts[state] > 0).map(
+          (state, index) => (
+            <Text key={state}>
+              {index > 0 ? "/" : null}
+              <Text
+                className={state === "ready" ? mutedText : STATUS_LABEL_BY_STATUS[state]?.className}
+              >
+                {item.stateCounts[state]}
+              </Text>
+            </Text>
+          ),
+        )}
+      </Text>
+    </Pressable>
+  );
 });
 
 export const ThreadListV2ShowMoreRow = memo(function ThreadListV2ShowMoreRow(props: {
@@ -1574,6 +1651,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     project: props.project,
     branch: thread.branch,
     issues: thread.issues,
+    usage: thread.usage,
     pr,
     pullRequestAction: prBadgeLabel
       ? { label: prBadgeLabel, onPress: handleOpenPullRequests }
@@ -1903,6 +1981,7 @@ export interface ThreadRowItemContent {
     | null;
   readonly branch: string | null;
   readonly issues: ReadonlyArray<{ readonly displayKey: string }> | undefined;
+  readonly usage?: EnvironmentThreadShell["usage"];
   readonly pr: ThreadPrPresentation | null;
   /** Makes the pull request badge a button; the settings preview leaves it inert. */
   readonly pullRequestAction?: { readonly label: string; readonly onPress: () => void } | null;
@@ -2099,6 +2178,12 @@ export function threadRowItemNode(
           <Text className={cn("font-mono text-xs", tone.text)}>{content.subagents}</Text>
         </View>
       ) : null;
+    case "usage":
+      return content.usage ? (
+        <Text className={cn("font-mono text-xs tabular-nums", tone.text)} numberOfLines={1}>
+          {formatThreadUsageInline(content.usage)}
+        </Text>
+      ) : null;
     case "time":
       return content.timeLabel ? (
         <Text className={cn("text-xs tabular-nums", tone.time)}>{content.timeLabel}</Text>
@@ -2182,7 +2267,10 @@ export function ThreadRowLines(props: {
       return (
         <View
           key={token.key}
-          className={cn("min-w-0", grows ? "flex-1" : isTextItem(token) ? "shrink" : "shrink-0")}
+          className={cn(
+            "min-w-0",
+            grows ? "flex-1" : isTextItem(token) || token.id === "usage" ? "shrink" : "shrink-0",
+          )}
         >
           {node}
         </View>

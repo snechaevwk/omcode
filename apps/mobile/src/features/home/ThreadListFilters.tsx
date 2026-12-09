@@ -15,6 +15,8 @@ export function ThreadListFilters(props: {
   readonly selectedProjectKey: string | null;
   readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
   readonly onProjectChange: (projectKey: string | null) => void;
+  readonly groupByProject?: boolean;
+  readonly onToggleGroupByProject?: () => void;
   /** List padding the scroller bleeds through so pills start where row content does. */
   readonly gutter: number;
 }) {
@@ -87,6 +89,21 @@ export function ThreadListFilters(props: {
           }
         }}
       />
+      {props.onToggleGroupByProject ? (
+        <ListFilterMenu
+          label={gt`Group by project`}
+          accessibilityLabel={gt`Group threads by project`}
+          active={props.groupByProject === true}
+          actions={[
+            {
+              id: "om:group-by-project",
+              title: gt`Group by project`,
+              state: props.groupByProject ? "on" : "off",
+            },
+          ]}
+          onSelect={props.onToggleGroupByProject}
+        />
+      ) : null}
       {props.selectedEnvironmentId !== null || props.selectedProjectKey !== null ? (
         <Pressable
           accessibilityRole="button"

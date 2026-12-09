@@ -2196,6 +2196,7 @@
   "5f4b5c713e83e97f": "运行中的终端",
   "cf8ae88059c0f90f": "PR",
   "aa9d6b9fc5e5238a": "已关联的 issue",
+  "2ca32e16a77907b8": "Token 用量",
   "f6ee86dff72ea9ff": "提供方",
   "bbb06b41a032f146": "运行中的子代理",
   "62d0b7045746d0a3": "时间和状态",
@@ -5842,6 +5843,7 @@
   "61baf378ec5ec79b": "取消置顶项目",
   "518bcedca1107e81": "置顶项目",
   "48ac658eee08010e": "项目设置",
+  "cecab46651b1005f": "Project routines",
   "7bb1f03cc97c271a": "添加项目失败",
   "26e917e1e9996511": "仅 Windows 支持 Windows 风格路径。",
   "2f2d2f8df1924538": "相对路径需要先有活动项目。",
@@ -6960,6 +6962,9 @@
   "b80b9f86f2172c46": "所有项目",
   "7f1ecb85ce32596b": "复制分支名失败",
   "373e4ba119612e4e": "复制会话 ID 失败",
+  "f90bd14a4e3e6046": "Routines…",
+  "85b28dc8391592dd": "Rename",
+  "c584debc8512cbe6": "Remove project…",
   "98fc8937fe327596": "会话标题不能为空",
   "44d341907571bd4f": "重命名会话失败",
   "19180f7cff28da58": "无法将会话标为已搞定",
@@ -8040,6 +8045,77 @@
   "3c508acf751e65ff": "记录的内容（之后）",
   "d3d4906c67de01ee": "文件资源管理器",
   "3a046338454e5d36": "文件",
+  "4ca2baf7556ee2af": "Waiting for input",
+  "ebddd0c563a80590": [
+    "Delete routine \"",
+    ["title"],
+    "\"?\nIt stops running. Threads it already started stay."
+  ],
+  "7c9dedec4484cac1": "Could not update routine",
+  "658e08b27c9e0eeb": "上次运行",
+  "5e2eb34bf839f05f": "Runs in",
+  "f5c63577e3b049cb": ["暂停 ", ["title"]],
+  "12dba92e457057bd": ["恢复 ", ["title"]],
+  "8e922e5211799412": [["title"], " 的操作"],
+  "ea2188c09f0081e2": [
+    "Routines · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "822bbc9cb655c83e": "Prompts that run on a schedule. Each run starts a new thread, listed under Routines in this project.",
+  "ae43c3d57b78ba13": "Connect the environment this project runs on to manage its routines.",
+  "383a231c4080e5fc": "No routines yet",
+  "b6ff94dfe433b321": "Create one to run a prompt daily, on weekdays, every few minutes, or once.",
+  "3b96e2f9532b9da4": "Loading routines…",
+  "8272df41afe18a4d": [
+    "Could not load routines: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "f25c44f01964f42d": "New routine",
+  "4cb546c7fcd2ea84": [
+    "Last run ",
+    {
+      "i": 1,
+      "t": "ScheduledRelativeLabel"
+    }
+  ],
+  "955779a0f820e716": "Not run yet",
+  "f5b66c481aa3e4df": "编辑",
+  "3fe420ed9b5bdb75": "立即运行",
+  "aba29e77e52bca46": "Delete",
+  "86cc17e181b4d059": ["Routines in ", ["project"]],
+  "302d07222bb423de": ["Project actions for ", ["project"]],
+  "84f06b152269a680": [["activeCount"], " active of ", ["totalCount"], " runs"],
+  "22550dcb96412713": "Manage routines",
+  "016a8894ec3445da": "Ungroup threads",
+  "ffeb00dd98bc87fb": "Group threads by project",
+  "aed763efb0a6d555": "New thread",
+  "06acd5c3fbc29b5a": "Routines",
+  "946196e49bad6204": "Settled",
+  "64df60535cc9a898": "Manage routines",
+  "84f46bbfb6d142e3": "输入",
+  "2ac4581ab9426a1f": "  cached",
+  "0d0ebe731397aaf5": "输出",
+  "0f330da294c19a03": "  reasoning",
+  "0a5c2d1a03876bbb": "Turns",
+  "a31e6818fdad9a08": "Est. cost",
+  "354ea2435a38c9a8": "unpriced",
+  "63ea52094700a591": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " turn used a model without a known rate."],
+        "other": [["count"], " turns used a model without a known rate."]
+      }
+    ]
+  ],
+  "bd373a30e384b7aa": "API-equivalent estimate from model rates. Subscription plans bill separately.",
   "76711c22a3f59fcb": "复制错误报告时剪贴板 API 不可用。",
   "7a679c7892b828b7": "无法将错误报告复制到剪贴板。",
   "207c38a9d85f6d9a": "发生意外的路由错误。",
@@ -9362,8 +9438,6 @@
   "3077560fdab78024": "管理定时任务",
   "381a989d1c911bf6": ["编辑 ", ["title"]],
   "c45431083208136c": ["立即运行 ", ["title"]],
-  "f5c63577e3b049cb": ["暂停 ", ["title"]],
-  "12dba92e457057bd": ["恢复 ", ["title"]],
   "4a98174d589dc462": [
     "下次 ",
     {
@@ -9374,7 +9448,6 @@
   "768f1e16f55ea307": "已暂停",
   "ac242b57dbfa5259": "管理定时任务",
   "d93c0db04f4c8e46": "编辑自动化",
-  "3fe420ed9b5bdb75": "立即运行",
   "8fb82cd39825c13e": [
     "无法加载自动化：",
     {
@@ -9822,6 +9895,13 @@
   "5b30ae788fdc4fd0": "正在发送…",
   "835b802a3c6cb7ef": [
     "下载 ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "0382861f045492b5": [
+    "Sent by ",
     {
       "i": 1,
       "v": "v"
@@ -10489,7 +10569,7 @@
   "5d941e754e3b1b2f": "稍后处理",
   "4a837115df4980bb": "正在唤醒…",
   "623ede11df14bf5a": ["已搞定 ", ["time"]],
-  "8a93e58d6891b837": "已搞定",
+  "8a93e58d6891b837": "Settled",
   "6f1c7414253a4eeb": "正在恢复会话…",
   "728c07da35340d07": "恢复会话",
   "a94e98bb5f6ae323": "已回到收件箱",
@@ -11915,7 +11995,13 @@
     ]
   ],
   "e91952ce5869d80c": "刚刚",
-  "edf393ff951b533a": "欢迎使用 T3 Code",
+  "851f15eec2ea8e4e": [
+    "Welcome to ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "85e54785ad23f0a9": [
     "正在设置",
     " ",
@@ -15227,7 +15313,6 @@
   "28ae40441a7b3ab3": [["platform"], " 在部分环境可用"],
   "d12a179efc5bf053": [["platform"], " 不可用"],
   "66d57dda38bd60f6": "此机器尚未配置。",
-  "f5b66c481aa3e4df": "编辑",
   "3b20ef0670ae4b0b": "通过 SSH 连接的机器",
   "121ccffacb6b8c6d": "Expo 模拟器",
   "130b55a1410a8030": "Simlock 池（早期测试）",
@@ -17006,6 +17091,8 @@
   "3fd00c81db91d7e3": ["移除筛选条件 ", ["number"]],
   "0b55e124bf2b5da8": ["筛选条件 ", ["number"], " 的判断"],
   "19b2368587d9f9dc": ["筛选条件 ", ["number"], " 的值"],
+  "93efe2d31392f93f": "已暂停",
+  "1c4e8f979f5fe1f0": "正在监听",
   "73bdcde8e15c5551": "所选内容不可用",
   "6127c8cf5b30f592": "任务不可用",
   "3061e50bc3dcb4ed": "此任务已删除或属于其他项目。请检查项目筛选条件。",
@@ -17017,10 +17104,7 @@
   "5c31830a0107114a": ["删除“", ["title"], "”？"],
   "916cac37cfe13e64": "此操作无法撤销。",
   "b0526919863fa87e": "无法更新定时任务",
-  "93efe2d31392f93f": "已暂停",
-  "1c4e8f979f5fe1f0": "正在监听",
   "9eef6c4b1c023fee": ["启用 ", ["title"]],
-  "8e922e5211799412": [["title"], " 的操作"],
   "8b56e0605e19e3dc": "已安排定时运行",
   "f0d49fad92e40d2e": "发给智能体的提示词",
   "bb1b44f68d7576b1": "合并窗口结束时运行，目前尚未开始。",
@@ -17120,9 +17204,6 @@
   "732147fca729ea83": "创建任务",
   "5baf27d764acc26d": "仅在所有筛选条件都满足时运行。其他请求会记为已过滤。“属于以下值之一”的多个值用英文逗号分隔，值本身不能包含逗号。",
   "1abe7fdace9bed26": "添加筛选条件",
-  "ce5c81a41b72193a": "新建任务",
-  "58d9625d53534eab": "没有可用的环境",
-  "5a8eb023f363e0d8": "连接一个环境以管理定时任务。",
   "8273d53bd6a6f665": [
     "下次运行 ",
     {
@@ -17130,6 +17211,9 @@
       "i": 1
     }
   ],
+  "ce5c81a41b72193a": "新建任务",
+  "58d9625d53534eab": "没有可用的环境",
+  "5a8eb023f363e0d8": "连接一个环境以管理定时任务。",
   "f2a687289f3b3c81": "投递记录",
   "fdf273ca647a967f": "删除",
   "bb8f728be563f991": [
@@ -18442,7 +18526,6 @@
   "412ef0a0a8c7d228": "请先启用一条清理规则。",
   "78b926809086135f": "正在删除…",
   "13d078f8b571281a": "立即删除",
-  "658e08b27c9e0eeb": "上次运行",
   "4b2f52e1b5de48cb": "更新所选环境后即可使用存储清理，或选择支持此功能的机器。",
   "322ac4ef68a717f0": "所选机器的设置各不相同",
   "5fbcb53641bf6fa4": "请先更新所选机器，再配置项目工作树清理。",
@@ -19041,7 +19124,6 @@
   "a836a4f621b15434": "Apple Speech（不可用）",
   "b12c91a8ad1a965e": "管理 OpenRouter",
   "f08f50f15e5fb4d4": "管理密钥",
-  "84f46bbfb6d142e3": "输入",
   "c24ee4d1a8a1787a": "语音输入会使用此列表中排在最前且已连接的麦克风。",
   "6b881c141776e1a9": "听写快捷键",
   "e8cf331376ab432d": "听写快捷键模式",
@@ -19511,7 +19593,7 @@
   "5d79960ab601b701": "选择快捷键",
   "2fbd421139ce3c29": "后退",
   "c4828c33d09ed09c": "前进",
-  "18600b36873c0a35": "T3 Code 首页",
+  "1b8d12f1c3904289": [["appName"], " home"],
   "b1b6544a2908aef6": "issue",
   "883cb1fd1467ce6f": "用量",
   "aba2fe3ecdb4e1ed": [
@@ -19566,6 +19648,9 @@
   "ed6d7d499e49f776": "，运行中",
   "e2d530b6975f1016": "忽略提供方更新提示",
   "3cef7762c22f5fb1": "忽略直到提供方状态变化",
+  "b8c667c7ce3adae3": "No connected environments",
+  "53ae11ac35051433": ["+", ["count"], " more"],
+  "df1fb90eb9a77fbf": "Scheduled tasks",
   "689aaab6a2ebc383": ["新建会话（", ["shortcut"], "）"],
   "fb3e47fd490abb12": "清除会话搜索",
   "dc86c8aff6df73a3": ["在当前项目中新建会话：Shift+点击（", ["shortcut"], "）"],
@@ -20318,7 +20403,6 @@
   "5012753505e77a68": "输入",
   "28b61d66af6934a2": "缓存读取",
   "8a51da6d48b38844": "缓存写入",
-  "0d0ebe731397aaf5": "输出",
   "d1d1a52cef61e4ec": "标准",
   "713e62905a105d79": "快速",
   "b451c62a2d45932a": "极速",
@@ -20359,7 +20443,7 @@
     },
     " 行："
   ],
-  "d94eb9ab3201b641": "删除",
+  "d94eb9ab3201b641": "Delete",
   "84c900d1ae72adc6": "保存",
   "5912d817be03247a": "编辑期间磁盘上的文件发生了变化。保存会覆盖该变化。",
   "0b1e6f5608826387": "加载该文件并放弃我的更改",

@@ -172,8 +172,18 @@ export class UsageService extends Context.Service<
   {
     readonly readSummary: (input: UsageSummaryInput) => Effect.Effect<UsageSummary, UsageReadError>;
     readonly refreshRates: Effect.Effect<UsagePricing>;
+    /**
+     * The rate tables as currently loaded, without waiting on a fetch. A cold
+     * table starts loading in the background and reads as empty until then.
+     */
+    readonly currentRateTables: Effect.Effect<CurrentRateTables>;
   }
 >()("t3/usage/UsageService") {}
+
+export interface CurrentRateTables {
+  readonly rates: RateTable;
+  readonly overrides: RateTable;
+}
 
 export const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -355,6 +365,19 @@ export const make = Effect.gen(function* () {
     Effect.map(pricing),
     Effect.withSpan("UsageService.refreshRates"),
   );
+
+  let backgroundRatesLoadStarted = false;
+  const currentRateTables = Effect.gen(function* () {
+    if (ratesFetchedAtMs === null && !backgroundRatesLoadStarted) {
+      backgroundRatesLoadStarted = true;
+      yield* ensureRates(false).pipe(Effect.forkDetach);
+    }
+    const overrides = yield* settingsService.getSettings.pipe(
+      Effect.map((settings) => createOverrideRateTable(settings.usagePriceOverrides)),
+      Effect.orElseSucceed((): RateTable => new Map()),
+    );
+    return { rates, overrides } satisfies CurrentRateTables;
+  });
 
   const readSettings = settingsService.getSettings.pipe(
     Effect.catchCause(
@@ -1349,7 +1372,7 @@ export const make = Effect.gen(function* () {
     return yield* Deferred.await(deferred);
   });
 
-  return { readSummary, refreshRates, awaitPersisted } as const;
+  return { readSummary, refreshRates, currentRateTables, awaitPersisted } as const;
 });
 
 export const layer = Layer.effect(UsageService, make);

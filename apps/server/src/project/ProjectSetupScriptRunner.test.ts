@@ -450,11 +450,12 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("POSIX setup co
 
   it.live.each([
     { name: "an explicit exit", command: "exit 7", exitCode: 7 },
-    { name: "a syntax error", command: "if then", exitCode: 2 },
+    // Bash 4+ exits 2 on a syntax error; macOS /bin/bash 3.2 exits 1.
+    { name: "a syntax error", command: "if then", exitCode: [1, 2] },
   ])("reports a nonzero completion for $name", ({ command, exitCode }) =>
     Effect.gen(function* () {
       const result = yield* runObservedSetup(command);
-      assert.equal(result.exitCode, exitCode);
+      assert.include([exitCode].flat(), result.exitCode);
     }),
   );
 });
