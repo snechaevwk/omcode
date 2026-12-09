@@ -24,6 +24,12 @@ import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.lo
 
 const repoEnv = loadRepoEnv();
 Object.assign(process.env, repoEnv);
+// Agents launched by a dev desktop inherit its host and origins; tests must not target that instance.
+if (process.env.VITEST) {
+  for (const key of ["HOST", "PORT", "VITE_DEV_SERVER_URL", "VITE_HTTP_URL", "VITE_WS_URL"]) {
+    delete process.env[key];
+  }
+}
 
 // Signal single-origin dev explicitly; loadRepoEnv can restore deleted URL keys from .env.
 const isSingleOriginDev = process.env.T3CODE_SINGLE_ORIGIN_DEV === "1";
