@@ -12,6 +12,7 @@ import {
   type AgentModesLaunchInput,
   type AgentModesRunUsage,
   type AgentRole,
+  agentModeRoles,
   agentStepOutcomes,
   CommandId,
   MessageId,
@@ -747,7 +748,7 @@ const make = Effect.gen(function* () {
     const problems = validateAgentMode(mode, document.roles);
     if (problems.length > 0) return yield* fail(`${mode.name} cannot run: ${problems[0]!.message}`);
     const first = stepOf(mode, mode.start)!;
-    const roles = document.roles.filter((role) => mode.steps.some((step) => step.role === role.id));
+    const roles = agentModeRoles(mode, document.roles);
     const lead = roles.find((role) => role.id === first.role)!;
     const threadId = input.launch.threadId;
     const message = input.launch.initialMessage;

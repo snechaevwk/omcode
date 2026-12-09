@@ -1,6 +1,6 @@
 // The mode a new thread starts in, under its headline. Solo is today's single-agent thread.
 import { Link } from "@tanstack/react-router";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { agentModeRoles, type EnvironmentId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { Settings2Icon, UsersRoundIcon } from "lucide-react";
 
@@ -30,10 +30,7 @@ export function AgentModePicker({
   const chosen = useAgentModeChoice((state) => state.byDraft[draftId] ?? null);
   if (document === null || document.modes.length === 0) return null;
   const mode = document.modes.find((candidate) => candidate.id === chosen) ?? null;
-  const roles =
-    mode === null
-      ? []
-      : document.roles.filter((role) => mode.steps.some((step) => step.role === role.id));
+  const roles = mode === null ? [] : agentModeRoles(mode, document.roles);
   return (
     <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
       <UsersRoundIcon className="size-3.5" />

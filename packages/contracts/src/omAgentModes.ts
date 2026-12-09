@@ -107,6 +107,33 @@ export const agentStepOutcomes = (step: AgentModeStep): ReadonlyArray<string> =>
   return AGENT_REPORT_OUTCOMES[step.report];
 };
 
+/** A mode's roles in the order its flow first reaches them, so the role that starts it leads. */
+export const agentModeRoles = (
+  mode: AgentMode,
+  roles: ReadonlyArray<AgentRole>,
+): ReadonlyArray<AgentRole> => {
+  const order: Array<string> = [];
+  const add = (step: AgentModeStep) => {
+    if (step.role !== undefined && !order.includes(step.role)) order.push(step.role);
+  };
+  const seen = new Set<string>();
+  const queue = [mode.start];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const step = mode.steps.find((candidate) => candidate.id === id);
+    if (step === undefined) continue;
+    add(step);
+    for (const outcome of agentStepOutcomes(step)) {
+      const target = step.routes[outcome];
+      if (target !== undefined) queue.push(target);
+    }
+  }
+  for (const step of mode.steps) add(step);
+  return order.flatMap((id) => roles.filter((role) => role.id === id));
+};
+
 export interface AgentModeProblem {
   readonly message: string;
   /** The step it is about, when it is about one. */

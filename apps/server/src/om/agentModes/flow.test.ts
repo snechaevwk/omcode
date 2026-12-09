@@ -1,4 +1,9 @@
-import { agentModeRoleThreadId, agentModeRunIdOf, validateAgentMode } from "@t3tools/contracts";
+import {
+  agentModeRoles,
+  agentModeRoleThreadId,
+  agentModeRunIdOf,
+  validateAgentMode,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -59,6 +64,17 @@ const step = (id: string) => stepOf(team, id)!;
 describe("agent mode flow", () => {
   it("ships presets that validate", () => {
     for (const mode of BUILTIN_MODES) expect(validateAgentMode(mode, BUILTIN_ROLES)).toEqual([]);
+  });
+
+  it("lists a mode's roles in the order its flow reaches them", () => {
+    const roleIds = (id: string) =>
+      agentModeRoles(
+        BUILTIN_MODES.find((mode) => mode.id === id)!,
+        BUILTIN_ROLES,
+      ).map((role) => role.id);
+    expect(roleIds("bugfix")).toEqual(["investigator", "implementer", "qa"]);
+    expect(roleIds("team")).toEqual(["architect", "implementer", "qa", "security"]);
+    expect(roleIds("review")).toEqual(["qa", "security", "architect"]);
   });
 
   it("reports unreachable steps and routes to missing steps", () => {
