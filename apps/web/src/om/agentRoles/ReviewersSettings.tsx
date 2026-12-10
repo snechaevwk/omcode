@@ -110,12 +110,7 @@ export function ReviewersSettings() {
         }
       >
         <p className="px-4 pb-1 text-sm text-muted-foreground">
-          <T>
-            A thread's main agent does the work. Pick reviewers for a thread when you start it, or
-            in its details panel later: after a turn that changes files, each checks the work in a
-            thread of its own, and the main agent fixes or rejects what blocks. Each reviewer runs
-            the model you pick here; a different model family than the main agent catches more.
-          </T>
+          <T>Reviewers check the main agent's changes in threads of their own.</T>
         </p>
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
           {document.roles.map((role) => (
@@ -206,7 +201,7 @@ export function ReviewersSettings() {
             onClick={async () => {
               const confirmed = await requestConfirmDialog(
                 gt`Restore the built-in reviewers?
-Your edits to the Critic and Guard are replaced. Reviewers you made stay.`,
+Your edits to them are lost. Your own reviewers stay.`,
               );
               if (confirmed !== true) return;
               report(

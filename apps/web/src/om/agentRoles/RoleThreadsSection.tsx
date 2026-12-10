@@ -69,7 +69,7 @@ export function RoleThreadsSection({
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: gt`Could not change how the thread runs`,
+        title: gt`Could not save the setup`,
         description: failure instanceof Error ? failure.message : String(failure),
       }),
     );

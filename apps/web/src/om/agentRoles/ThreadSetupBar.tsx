@@ -91,7 +91,7 @@ function ReviewersMenu({
       <MenuPopup align="start" className="max-w-80">
         <MenuGroup>
           <MenuGroupLabel>
-            <T>Check the work after each turn that changes files</T>
+            <T>Review each turn that changes files</T>
           </MenuGroupLabel>
           {roles.map((role) => (
             <MenuCheckboxItem
@@ -140,21 +140,21 @@ export function ThreadSetupBar({
         checked={setup.plan}
         disabled={disabled}
         label={gt`Plan first`}
-        hint={gt`The agent writes a plan with a "done when" list before it changes code, and waits for your approval unless Autonomous is on. It may hand independent parts to subagents.`}
+        hint={gt`Plans first, with a "done when" list, and waits for your OK.`}
         onCheckedChange={(plan) => onChange({ ...setup, plan })}
       />
       <SetupCheckbox
         checked={setup.autonomous}
         disabled={disabled}
         label={gt`Autonomous`}
-        hint={gt`Agents decide instead of asking you, and log their decisions in docs/decisions in the checkout.`}
+        hint={gt`Agents decide instead of asking, and log it in docs/decisions.`}
         onCheckedChange={(autonomous) => onChange({ ...setup, autonomous })}
       />
       <SetupCheckbox
         checked={setup.outcome === "pull_request"}
         disabled={disabled}
         label={gt`Pull request`}
-        hint={gt`When the work is done and reviewed, OM Code commits it, pushes the branch and opens a pull request. Off: the agent ends with a summary.`}
+        hint={gt`Commits, pushes and opens a PR when done. Off: ends with a summary.`}
         onCheckedChange={(on) => onChange({ ...setup, outcome: on ? "pull_request" : "summary" })}
       />
       <ReviewersMenu

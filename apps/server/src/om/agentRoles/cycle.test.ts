@@ -128,6 +128,16 @@ describe("agent role review cycles", () => {
     expect(found?.id).toBe("guard");
   });
 
+  it("ships Performance as a built-in reviewer that reports findings", () => {
+    expect(BUILTIN_ROLES.map((role) => role.id)).toEqual(["critic", "guard", "performance"]);
+    const { findings, guard: found } = setupReviewers(
+      record({ reviewers: ["critic", "performance", "guard"] }),
+      roles,
+    );
+    expect(findings.map((role) => role.id)).toEqual(["critic", "performance"]);
+    expect(found?.id).toBe("guard");
+  });
+
   it("hands blocking findings back once, then moves on with what is left", () => {
     const started = startCycle(
       record({ reviewers: ["critic", "security", "guard"] }),

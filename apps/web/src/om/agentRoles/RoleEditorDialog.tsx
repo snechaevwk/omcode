@@ -37,14 +37,12 @@ import { Field } from "./Field";
 /** What the server's prompt for each kind asks, so an empty instructions box reads as optional. */
 const BUILT_IN_JOBS: Record<AgentRoleKind, string> = {
   critic: msg(
-    "Turns your request into a checklist and marks each item met, partial or missing. Looks for changes you did not ask for, runs the tests to try to break the work, and checks the main agent's claims. Only findings with evidence block; style never does.",
+    "Checks your request item by item, runs the tests and tries to break the change. Blocks only with evidence.",
   ),
   guard: msg(
-    "Rates production impact, security, verification, docs and alignment as low, medium, high or unknown, with evidence. Any high or unknown holds the change; any medium ships it with notes.",
+    "Rates impact, security, verification, docs and alignment. Any high or unknown risk holds the change.",
   ),
-  reviewer: msg(
-    "Reviews the changes for what its description says, and says if anything you asked for is missing. Only findings with evidence block; style never does.",
-  ),
+  reviewer: msg("Reviews the changes for its focus. Blocks only with evidence."),
 };
 
 const ROLE_COLORS = ["#7c6cf2", "#2f9e72", "#d9822b", "#d64545", "#2b8fd9", "#c04fbf", "#8a8f98"];
@@ -129,10 +127,7 @@ export function RoleEditorDialog({
         <DialogHeader>
           <DialogTitle>{isNew ? gt`New reviewer` : gt`Edit reviewer`}</DialogTitle>
           <DialogDescription>
-            <T>
-              A reviewer checks a thread's changes in a thread of its own, after the main agent
-              finishes a turn. Pick it in a thread's setup.
-            </T>
+            <T>Checks the main agent's changes after each turn.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -167,14 +162,12 @@ export function RoleEditorDialog({
             <Field
               label={gt`Description`}
               htmlFor="om-role-description"
-              {...(draft.kind === "reviewer"
-                ? { hint: gt`What it reviews; the reviewer is told this` }
-                : {})}
+              {...(draft.kind === "reviewer" ? { hint: gt`What it checks` } : {})}
             >
               <Input
                 id="om-role-description"
                 value={draft.description}
-                placeholder={gt`Looks for slow queries and needless work on hot paths`}
+                placeholder={gt`Slow queries and hot paths`}
                 onChange={(event) => setDraft({ ...draft, description: event.target.value })}
               />
             </Field>
@@ -227,13 +220,13 @@ export function RoleEditorDialog({
                 ) : null}
               </div>
             </Field>
-            <Field label={gt`What it always does`}>
+            <Field label={gt`Built-in job`}>
               <p className="text-sm text-muted-foreground">{m(BUILT_IN_JOBS[draft.kind])}</p>
             </Field>
             <Field
               label={gt`Extra instructions`}
               htmlFor="om-role-instructions"
-              hint={gt`Optional. Given to the reviewer before its built-in job, every time it reviews.`}
+              hint={gt`Optional`}
             >
               <Textarea
                 id="om-role-instructions"
@@ -244,10 +237,7 @@ export function RoleEditorDialog({
               />
             </Field>
             <p className="text-xs text-muted-foreground">
-              <T>
-                Reviewers are told not to edit files; agents are not technically stopped from
-                editing. A reviewer on a different model family than the main agent catches more.
-              </T>
+              <T>Tip: a different model family than the main agent catches more.</T>
             </p>
           </div>
         </DialogPanel>

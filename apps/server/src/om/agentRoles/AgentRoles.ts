@@ -730,7 +730,7 @@ const make = Effect.gen(function* () {
       state: {
         ...current.state,
         status: "fixing",
-        detail: "The main agent is answering the reviewers' findings.",
+        detail: null,
       },
     }));
     const blockingCount = next.blocking.reduce(
@@ -766,11 +766,7 @@ const make = Effect.gen(function* () {
     if (ended.status !== "completed") {
       const at = yield* now;
       yield* update(threadId, (current) =>
-        endCycle(
-          current,
-          `The main agent's turn ended as ${ended.status}, so the review stopped.`,
-          at,
-        ),
+        endCycle(current, `Review stopped: the main agent's turn ${ended.status}.`, at),
       );
       return;
     }
@@ -860,8 +856,7 @@ const make = Effect.gen(function* () {
         state: {
           ...current.state,
           status: "waiting",
-          detail:
-            "The Guard held this change. Open the pull request anyway, open it as a draft, or ask the main agent to fix what the Guard found.",
+          detail: "Guard held this change. Open the PR anyway, or ask for fixes.",
         },
       }));
       return;
@@ -904,10 +899,10 @@ const make = Effect.gen(function* () {
     const detail =
       published.problem === null
         ? published.url === null
-          ? "Committed and pushed; no pull request was opened."
+          ? "Pushed; no pull request opened."
           : null
         : pushed
-          ? `Committed and pushed \`${after.branch ?? after.head.slice(0, 12)}\`, but the pull request did not open: ${published.problem}`
+          ? `Pushed \`${after.branch ?? after.head.slice(0, 12)}\`. Pull request failed: ${published.problem}`
           : `Could not publish: ${published.problem}`;
     yield* update(threadId, (current) => {
       const ended = endCycle(
@@ -1109,10 +1104,7 @@ const make = Effect.gen(function* () {
       yield* markDelivered(record, run.userMessageId);
       // The user moved on, so a review of the earlier changes, or a held one, is stale.
       if (isCycleActive(record.cycle) || record.cycle?.phase === "held") {
-        yield* stopCycle(
-          event.threadId,
-          "You sent a new message, so the review of the earlier changes stopped.",
-        );
+        yield* stopCycle(event.threadId, "Review stopped: you sent a new message.");
       }
       return;
     }
