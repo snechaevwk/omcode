@@ -1,3 +1,4 @@
+import { useSendsAgentModeFollowUp } from "~/om/agentModes/followUp";
 import { readAgentModeChoice } from "~/om/agentModes/modeChoice";
 import * as Equal from "effect/Equal";
 import { msg } from "gt-react";
@@ -406,6 +407,10 @@ export function useComposerSend(input: ComposerSendInput) {
   const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
     reportFailure: false,
   });
+  const sendsAgentModeFollowUp = useSendsAgentModeFollowUp(
+    environmentId,
+    isLocalDraftThread ? null : (activeThread?.id ?? null),
+  );
   const uploadThreadFeedback = useOrchestrationCommand(threadEnvironment.uploadFeedback, {
     reportFailure: false,
   });
@@ -1659,6 +1664,7 @@ export function useComposerSend(input: ComposerSendInput) {
           ...(freshArm === undefined ? {} : { freshContext: true }),
           ...(bootstrap ? { bootstrap } : {}),
           ...(agentModeId === null ? {} : { agentModeId }),
+          ...(sendsAgentModeFollowUp && !isLocalDraftThread ? { agentModeFollowUp: true } : {}),
           createdAt: messageCreatedAt,
         },
       });

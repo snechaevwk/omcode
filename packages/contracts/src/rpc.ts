@@ -480,6 +480,7 @@ import {
   AgentModesDeleteInput,
   AgentModesDocument,
   AgentModesError,
+  AgentModesFollowUpInput,
   AgentModesLaunchInput,
   AgentModesMutationResult,
   AgentModesResetInput,
@@ -711,6 +712,7 @@ export const WS_METHODS = {
   omAgentModesSubscribeRun: "omAgentModes.subscribeRun",
   omAgentModesSubscribeActiveRuns: "omAgentModes.subscribeActiveRuns",
   omAgentModesControl: "omAgentModes.control",
+  omAgentModesFollowUp: "omAgentModes.followUp",
   omAgentModesRunUsage: "omAgentModes.runUsage",
 
   cloudGetRelayClientStatus: "cloud.getRelayClientStatus",
@@ -2677,6 +2679,12 @@ const WsOmAgentModesControlRpc = Rpc.make(WS_METHODS.omAgentModesControl, {
   error: AgentModesRpcError,
 });
 
+const WsOmAgentModesFollowUpRpc = Rpc.make(WS_METHODS.omAgentModesFollowUp, {
+  payload: AgentModesFollowUpInput,
+  success: OrchestrationV2RpcSchemas.dispatchCommand.output,
+  error: AgentModesRpcError,
+});
+
 const WsSubscribeAuthAccessRpc = Rpc.make(WS_METHODS.subscribeAuthAccess, {
   payload: Schema.Struct({}),
   success: AuthAccessStreamEvent,
@@ -2707,6 +2715,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOmAgentModesSubscribeRunRpc,
   WsOmAgentModesSubscribeActiveRunsRpc,
   WsOmAgentModesControlRpc,
+  WsOmAgentModesFollowUpRpc,
   WsOmAgentModesRunUsageRpc,
   WsIssuesListRpc,
   WsIssuesDetailRpc,

@@ -22333,6 +22333,8 @@
   "939e6c5763d6c1ce": "Could not update the run",
   "ebe2e35e6de1e1dd": "What should change? (for Redo)",
   "47fd2e107947e2ad": "Your answer to the blocker",
+  "0a5b7f3661e9fe8b": ["Your next message runs ", ["mode"], " again, from its first step"],
+  "cd0c5bb226805ecc": "Your next message goes to this thread only",
   "0aa59a7b6aa0b63c": ["Open the ", ["role"], " thread"],
   "3589fc5609b00fe6": "Stats",
   "4cfa1d0c544934b8": "Running for",

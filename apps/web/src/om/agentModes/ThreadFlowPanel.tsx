@@ -27,12 +27,14 @@ import { type ReactNode, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { Switch } from "~/components/ui/switch";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { cn } from "~/lib/utils";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { FlowDiagram } from "./FlowDiagram";
+import { chooseFollowUp, useFollowUpChoiceFor } from "./followUp";
 import { RunElapsed } from "./RunElapsed";
 import { agentModes } from "./state";
 
@@ -71,6 +73,7 @@ function RunPanel({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<number | null>(null);
+  const followUp = useFollowUpChoiceFor(run.runId, run.status);
   const usage = useEnvironmentQuery(
     agentModes.runUsage({ environmentId, input: { runId: run.runId } }),
   ).data;
@@ -317,6 +320,19 @@ function RunPanel({
             </Button>
           ) : null}
         </div>
+      ) : null}
+      {followUp !== null ? (
+        // Outside the collapsible part: it decides where the composer's next message goes.
+        <label className="flex cursor-pointer items-center gap-2 border-t border-border px-3 py-2 text-muted-foreground">
+          <Switch
+            size="sm"
+            checked={followUp}
+            onCheckedChange={(checked) => chooseFollowUp(run.runId, checked)}
+          />
+          {followUp
+            ? gt`Your next message runs ${{ mode: run.mode.name }} again, from its first step`
+            : gt`Your next message goes to this thread only`}
+        </label>
       ) : null}
     </div>
   );

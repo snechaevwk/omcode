@@ -2,6 +2,9 @@
 // of a mode starts with a thread and drives each role's turns until the flow ends.
 import * as Schema from "effect/Schema";
 
+import { MessageId } from "./baseSchemas.ts";
+import { ChatAttachment } from "./chatAttachment.ts";
+import { OrchestrationMessageContext } from "./composerContext.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
 import { OrchestrationV2ThreadLaunchInput } from "./orchestrationV2.ts";
@@ -274,6 +277,12 @@ export const AgentModeRun = Schema.Struct({
   mode: AgentMode,
   roles: Schema.Array(AgentRole),
   task: Schema.String,
+  /** What the user asked for after the run had ended; each one ran the flow again. */
+  followUps: Schema.optional(
+    Schema.Array(
+      Schema.Struct({ messageId: Schema.String, text: Schema.String, at: Schema.String }),
+    ),
+  ),
   status: AgentModeRunStatus,
   /** Why it waits, failed or ended. */
   detail: Schema.NullOr(Schema.String),
@@ -303,6 +312,11 @@ export const AgentModeRun = Schema.Struct({
   updatedAt: Schema.String,
 });
 export type AgentModeRun = typeof AgentModeRun.Type;
+
+/** When the run's current round started: its last follow-up, or the run itself. */
+export const agentModeRoundStartedAt = (
+  run: Pick<AgentModeRun, "startedAt" | "followUps">,
+): string => run.followUps?.at(-1)?.at ?? run.startedAt;
 
 export class AgentModesError extends Schema.TaggedError<AgentModesError>()("AgentModesError", {
   message: Schema.String,
@@ -352,6 +366,15 @@ export const AgentModesControlInput = Schema.Struct({
 });
 export type AgentModesControlInput = typeof AgentModesControlInput.Type;
 export const AgentModesMutationResult = Schema.Struct({});
+/** A message sent in the thread of a run that ended: it runs the flow again from its start. */
+export const AgentModesFollowUpInput = Schema.Struct({
+  runId: Schema.String,
+  messageId: MessageId,
+  text: Schema.String,
+  attachments: Schema.Array(ChatAttachment),
+  context: Schema.optional(OrchestrationMessageContext),
+});
+export type AgentModesFollowUpInput = typeof AgentModesFollowUpInput.Type;
 
 /** Workflow origin name role threads carry, so they stay out of thread lists. */
 export const OM_AGENT_MODE_ORIGIN = "om-agent-mode";

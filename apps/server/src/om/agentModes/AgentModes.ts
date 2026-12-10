@@ -9,10 +9,12 @@ import {
   type AgentModesControlInput,
   AgentModesDocument,
   AgentModesError,
+  type AgentModesFollowUpInput,
   type AgentModesLaunchInput,
   type AgentModesRunUsage,
   type AgentRole,
   agentModeRoles,
+  agentModeRoundStartedAt,
   agentStepOutcomes,
   CommandId,
   MessageId,
@@ -54,6 +56,7 @@ import {
   nextStep,
   type RunRecord,
   RunRecord as RunRecordSchema,
+  startRound,
   stepOf,
 } from "./flow.ts";
 import { defaultDocument } from "./presets.ts";
@@ -115,6 +118,10 @@ export class AgentModes extends Context.Service<
     /** Runs still going, for the sidebar to show on the threads they started in. */
     readonly activeRuns: Stream.Stream<ReadonlyArray<AgentModesActiveRun>>;
     readonly control: (input: AgentModesControlInput) => Effect.Effect<void, AgentModesError>;
+    /** Runs the flow of a run that ended again from its start, for what the user asks next. */
+    readonly followUp: (
+      input: AgentModesFollowUpInput,
+    ) => Effect.Effect<{ readonly sequence: number }, AgentModesError>;
     /** Tokens and estimated cost of every thread the run used, per role and in total. */
     readonly runUsage: (runId: string) => Effect.Effect<AgentModesRunUsage, AgentModesError>;
   }
@@ -908,6 +915,48 @@ const make = Effect.gen(function* () {
     yield* startDriving(run.runId);
   });
 
+  // Two quick sends must not both find the run ended and start two rounds.
+  const followUps = yield* Semaphore.make(1);
+  const followUp = Effect.fn("AgentModes.followUp")(function* (input: AgentModesFollowUpInput) {
+    return yield* followUps.withPermits(1)(startFollowUp(input));
+  });
+  const startFollowUp = Effect.fn("AgentModes.startFollowUp")(function* (
+    input: AgentModesFollowUpInput,
+  ) {
+    const record = yield* getRecord(input.runId);
+    const run = record.run;
+    // A resend after a dropped socket finds its own follow-up already running.
+    if (run.followUps?.at(-1)?.messageId === input.messageId) return { sequence: 0 };
+    if (run.status === "running" || run.status === "waiting")
+      return yield* fail("The run is still going.");
+    const first = stepOf(run.mode, run.mode.start);
+    const lead = roleOf(record, first?.role);
+    if (first === undefined || lead === undefined) return yield* fail("The mode has no lead role.");
+    const round = startRound(record, {
+      messageId: input.messageId,
+      text: input.text,
+      at: yield* now,
+    });
+    const sent = yield* threads
+      .sendToThread({
+        projectId: ProjectId.make(run.projectId),
+        commandId: CommandId.make(`om-agent-mode:${run.runId}:${round.seq}:0`),
+        threadId: ThreadId.make(run.runId),
+        messageId: input.messageId,
+        text: stepPrompt(round, first, lead, yield* checkoutOf(round)),
+        attachments: input.attachments,
+        ...(input.context === undefined ? {} : { context: input.context }),
+        mode: "queue",
+        outputSchema: reportSchema(first),
+        createdBy: "user",
+        creationSource: "web",
+      })
+      .pipe(Effect.mapError(because("Could not send the follow-up")));
+    yield* save({ ...round, turn: { threadId: run.runId, turnId: sent.run.id, attempt: 0 } });
+    yield* startDriving(run.runId);
+    return { sequence: sent.dispatch.sequence };
+  });
+
   const runUsage = Effect.fn("AgentModes.runUsage")(function* (runId: string) {
     const record = yield* getRecord(runId);
     const roles = yield* Effect.forEach(
@@ -950,7 +999,7 @@ const make = Effect.gen(function* () {
                   runId: run.runId,
                   status: run.status,
                   waiting: run.waiting,
-                  startedAt: run.startedAt,
+                  startedAt: agentModeRoundStartedAt(run),
                 },
               ]
             : [],
@@ -964,6 +1013,7 @@ const make = Effect.gen(function* () {
         Stream.changesWith((left, right) => left === right),
       ),
     control,
+    followUp,
     runUsage,
   });
 });

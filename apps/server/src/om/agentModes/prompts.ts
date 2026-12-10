@@ -209,6 +209,27 @@ const BUILTIN_ASK: Record<string, string> = {
     "Decide on the requests below. Accept or reject each with a reason. If you accept any, report `revise` with new plan steps that address them; otherwise report `proceed`.",
 };
 
+/** What the user asked after the run ended; the latest one is what this round of the flow does. */
+const followUpSection = (
+  followUps: ReadonlyArray<{ readonly text: string }>,
+): ReadonlyArray<string> => {
+  const latest = followUps.at(-1);
+  if (latest === undefined) return [];
+  const earlier = followUps
+    .slice(0, -1)
+    .map(
+      (followUp) =>
+        `- ${followUp.text.length > 300 ? `${followUp.text.slice(0, 300)}…` : followUp.text}`,
+    );
+  return [
+    [
+      `## Follow-up\nThe run already went through the flow once. The user then asked for this in their thread, and this round of the run does it:\n\n${latest.text}`,
+      "The task, the plan and what happened so far are its context. Where they disagree, the follow-up wins.",
+      ...(earlier.length > 0 ? [`Earlier follow-ups, already done:\n${earlier.join("\n")}`] : []),
+    ].join("\n\n"),
+  ];
+};
+
 /** The prompt for one turn of `step`, by `role`, in the run `record`. */
 export const stepPrompt = (
   record: RunRecord,
@@ -222,6 +243,7 @@ export const stepPrompt = (
   parts.push(
     `You are the **${role.name}** in the "${run.mode.name}" agent mode. Roles hand work to each other through structured reports.`,
     `## Task\n${run.task}`,
+    ...followUpSection(run.followUps ?? []),
     checkoutRule(record, step, thread),
     // Without this the turn's output note ("a program reads the result") makes replies one line.
     "## Your reply\nA program reads the report you submit, but a person reads this thread. Before you submit, write the report in your reply as Markdown so both say the same: the summary first, then every detail the report carries, such as the plan steps with their instructions, the issues with their evidence and locations, the requests you accepted and rejected with reasons, or your blocker.",

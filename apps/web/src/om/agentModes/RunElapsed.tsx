@@ -1,5 +1,5 @@
 import { toServerClock } from "@t3tools/client-runtime/clock";
-import type { AgentModeRun, EnvironmentId } from "@t3tools/contracts";
+import { type AgentModeRun, agentModeRoundStartedAt, type EnvironmentId } from "@t3tools/contracts";
 
 import { tickTextContent } from "~/lib/tickTextContent";
 
@@ -11,16 +11,19 @@ function formatDuration(ms: number): string {
   return minutes > 0 ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
 }
 
-/** How long the run has gone on: live while it is active, until its last move once it is not. */
+/**
+ * How long the run's current round has gone on: live while it is active, until its last move once
+ * it is not. A follow-up starts a new round, so days between rounds do not count.
+ */
 export function RunElapsed({
   environmentId,
   run,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly run: Pick<AgentModeRun, "status" | "startedAt" | "updatedAt">;
+  readonly run: Pick<AgentModeRun, "status" | "startedAt" | "updatedAt" | "followUps">;
 }) {
   const active = run.status === "running" || run.status === "waiting";
-  const startedMs = Date.parse(run.startedAt);
+  const startedMs = Date.parse(agentModeRoundStartedAt(run));
   const endedMs = Date.parse(run.updatedAt);
   return (
     <span

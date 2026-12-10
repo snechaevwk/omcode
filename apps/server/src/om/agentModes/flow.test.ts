@@ -13,6 +13,7 @@ import {
   move,
   nextStep,
   type RunRecord,
+  startRound,
   stepOf,
 } from "./flow.ts";
 import { BUILTIN_MODES, BUILTIN_ROLES } from "./presets.ts";
@@ -381,6 +382,71 @@ describe("step prompts", () => {
     expect(implement).toContain("### Plan step s2: Fix B\nWork in `/ws/lib-b`.");
     expect(implement).not.toContain("hub-tests");
     expect(workCheckouts(recordFor(), thread)).toEqual([{ ...thread, testCommand: null }]);
+  });
+});
+
+describe("follow-ups", () => {
+  it("runs an ended run's flow again from its start, keeping the plan and history", () => {
+    const planned = applyReport(recordFor(), step("plan"), {
+      outcome: "planned",
+      summary: "Throttle by IP.",
+      steps: [{ id: "s1", title: "Limiter", instructions: "Add it." }],
+    });
+    const ended: RunRecord = {
+      ...planned,
+      seq: 7,
+      requests: "From review: too strict",
+      run: {
+        ...planned.run,
+        status: "completed",
+        detail: "Finished.",
+        current: null,
+        visits: { plan: 1, implement: 2 },
+        edges: { "plan->implement": 1 },
+        handoffs: 4,
+        history: [
+          {
+            step: "plan",
+            by: "Architect",
+            outcome: "planned",
+            summary: "Throttle by IP.",
+            threadId: "thread-1",
+            at: "2026-12-03T00:01:00.000Z",
+          },
+        ],
+      },
+    };
+    const round = startRound(ended, {
+      messageId: "m-2",
+      text: "Also limit by account",
+      at: "2026-12-04T00:00:00.000Z",
+    });
+    expect(round.run).toMatchObject({
+      status: "running",
+      detail: null,
+      current: "plan",
+      visits: { plan: 2, implement: 2 },
+      edges: {},
+      handoffs: 0,
+      plan: ended.run.plan,
+      history: ended.run.history,
+      followUps: [{ messageId: "m-2", text: "Also limit by account" }],
+    });
+    expect(round).toMatchObject({ seq: 8, turn: null, requests: null, planStep: null });
+
+    const prompt = stepPrompt(round, step("plan"), BUILTIN_ROLES[0]!);
+    expect(prompt).toContain("## Follow-up\nThe run already went through the flow once.");
+    expect(prompt).toContain("Also limit by account");
+    expect(prompt).toContain("- plan (Architect) -> planned: Throttle by IP.");
+    expect(prompt).not.toContain("Earlier follow-ups");
+
+    const again = startRound(
+      { ...round, run: { ...round.run, status: "completed" } },
+      { messageId: "m-3", text: "Log the blocks", at: "2026-12-05T00:00:00.000Z" },
+    );
+    const second = stepPrompt(again, step("plan"), BUILTIN_ROLES[0]!);
+    expect(second).toContain("this round of the run does it:\n\nLog the blocks");
+    expect(second).toContain("Earlier follow-ups, already done:\n- Also limit by account");
   });
 });
 

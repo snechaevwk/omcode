@@ -258,3 +258,37 @@ export const move = (
     limit,
   };
 };
+
+/**
+ * The record of a run that ended, going through its flow again from the start for what the user
+ * asked next. The plan and history stay as the round's context; loop counts start again.
+ */
+export const startRound = (
+  record: RunRecord,
+  followUp: { readonly messageId: string; readonly text: string; readonly at: string },
+): RunRecord => {
+  const run = record.run;
+  const start = run.mode.start;
+  return {
+    ...record,
+    cameFrom: null,
+    planStep: null,
+    seq: record.seq + 1,
+    turn: null,
+    note: null,
+    testOutput: null,
+    held: null,
+    requests: null,
+    run: {
+      ...run,
+      followUps: [...(run.followUps ?? []), followUp],
+      status: "running",
+      detail: null,
+      waiting: null,
+      current: start,
+      visits: { ...run.visits, [start]: (run.visits[start] ?? 0) + 1 },
+      edges: {},
+      handoffs: 0,
+    },
+  };
+};
