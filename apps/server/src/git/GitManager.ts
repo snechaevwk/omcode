@@ -112,6 +112,8 @@ export interface GitRunStackedActionOptions {
   readonly progressReporter?: GitActionProgressReporter;
   /** Runs right before a feature branch is checked out, after its name is prepared. */
   readonly beforeCheckout?: Effect.Effect<void, GitManagerServiceError>;
+  /** OM Code: a pull request this action opens is a draft, with `notes` after its generated body. */
+  readonly pullRequest?: { readonly draft?: boolean; readonly notes?: string };
 }
 
 export interface GitLocalStatusOptions {
@@ -3111,6 +3113,7 @@ export const make = Effect.gen(function* () {
     emit: GitActionProgressEmitter,
     pushRemoteRef: { readonly remoteName: string; readonly upstreamRef: string } | undefined,
     expectedBranch: string | undefined,
+    pullRequest: GitRunStackedActionOptions["pullRequest"],
   ) =>
     openPrFromBranch(
       cwd,
@@ -3118,7 +3121,7 @@ export const make = Effect.gen(function* () {
       emit,
       pushRemoteRef,
       undefined,
-      false,
+      pullRequest?.draft === true,
       ({ provider, baseBranch, baseRef, headBranch }) =>
         Effect.gen(function* () {
           const terms = sourceControlDefinitions.get(provider.kind).changeRequest;
@@ -3138,7 +3141,7 @@ export const make = Effect.gen(function* () {
               : undefined;
           const { history: threadContext, producedBy } = yield* readThreadContext(threadId);
 
-          return yield* textGeneration.generatePrContent({
+          const generated = yield* textGeneration.generatePrContent({
             cwd,
             baseBranch,
             headBranch,
@@ -3152,6 +3155,8 @@ export const make = Effect.gen(function* () {
             modelSelection: settings.modelSelection,
             projectId: settings.projectId,
           });
+          const notes = pullRequest?.notes?.trim();
+          return notes ? { ...generated, body: `${generated.body.trim()}\n\n${notes}` } : generated;
         }),
       expectedBranch,
     );
@@ -4780,6 +4785,7 @@ export const make = Effect.gen(function* () {
                       : undefined,
                     // The push sent this branch, so the request must not follow a later checkout.
                     currentBranch ?? undefined,
+                    options?.pullRequest,
                   ),
                 ),
               )

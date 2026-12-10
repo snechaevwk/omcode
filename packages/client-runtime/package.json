@@ -95,9 +95,9 @@
       "types": "./src/omThreadStates.ts",
       "default": "./src/omThreadStates.ts"
     },
-    "./om-agent-modes": {
-      "types": "./src/omAgentModes.ts",
-      "default": "./src/omAgentModes.ts"
+    "./om-agent-roles": {
+      "types": "./src/omAgentRoles.ts",
+      "default": "./src/omAgentRoles.ts"
     },
     "./om-thread-usage": {
       "types": "./src/omThreadUsage.ts",

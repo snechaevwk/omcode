@@ -475,23 +475,21 @@ import {
 } from "./scheduledTask.ts";
 import { SecretRequestAnswerInput, SecretRequestError } from "./secretRequest.ts";
 import {
-  AgentModesActiveRuns,
-  AgentModesControlInput,
-  AgentModesDeleteInput,
-  AgentModesDocument,
-  AgentModesError,
-  AgentModesFollowUpInput,
-  AgentModesLaunchInput,
-  AgentModesMutationResult,
-  AgentModesResetInput,
-  AgentModesRunUpdate,
-  AgentModesRunUsage,
-  AgentModesRunUsageInput,
-  AgentModesSaveModeInput,
-  AgentModesSaveRoleInput,
-  AgentModesSubscribeInput,
-  AgentModesSubscribeRunInput,
-} from "./omAgentModes.ts";
+  AgentRolesActiveThreads,
+  AgentRolesControlInput,
+  AgentRolesDeleteRoleInput,
+  AgentRolesDocument,
+  AgentRolesError,
+  AgentRolesMutationResult,
+  AgentRolesResetInput,
+  AgentRolesSaveRoleInput,
+  AgentRolesSetThreadSetupInput,
+  AgentRolesSetThreadSetupResult,
+  AgentRolesSubscribeInput,
+  AgentRolesThreadInput,
+  AgentRolesThreadUpdate,
+  AgentRolesUsage,
+} from "./omAgentRoles.ts";
 import { AgentFeedbackAnswerInput, AgentFeedbackRequestError } from "./agentFeedback.ts";
 import {
   ProjectCloneActionInput,
@@ -702,18 +700,15 @@ export const WS_METHODS = {
   guestShareCreate: "guestShare.create",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
-  omAgentModesSubscribe: "omAgentModes.subscribe",
-  omAgentModesSaveRole: "omAgentModes.saveRole",
-  omAgentModesDeleteRole: "omAgentModes.deleteRole",
-  omAgentModesSaveMode: "omAgentModes.saveMode",
-  omAgentModesDeleteMode: "omAgentModes.deleteMode",
-  omAgentModesResetBuiltins: "omAgentModes.resetBuiltins",
-  omAgentModesLaunch: "omAgentModes.launch",
-  omAgentModesSubscribeRun: "omAgentModes.subscribeRun",
-  omAgentModesSubscribeActiveRuns: "omAgentModes.subscribeActiveRuns",
-  omAgentModesControl: "omAgentModes.control",
-  omAgentModesFollowUp: "omAgentModes.followUp",
-  omAgentModesRunUsage: "omAgentModes.runUsage",
+  omAgentRolesSubscribe: "omAgentRoles.subscribe",
+  omAgentRolesSaveRole: "omAgentRoles.saveRole",
+  omAgentRolesDeleteRole: "omAgentRoles.deleteRole",
+  omAgentRolesResetBuiltins: "omAgentRoles.resetBuiltins",
+  omAgentRolesSetThreadSetup: "omAgentRoles.setThreadSetup",
+  omAgentRolesSubscribeThread: "omAgentRoles.subscribeThread",
+  omAgentRolesSubscribeActive: "omAgentRoles.subscribeActive",
+  omAgentRolesControl: "omAgentRoles.control",
+  omAgentRolesUsage: "omAgentRoles.usage",
 
   cloudGetRelayClientStatus: "cloud.getRelayClientStatus",
   cloudInstallRelayClient: "cloud.installRelayClient",
@@ -2615,74 +2610,54 @@ const WsScheduledTasksGetWebhookDeliveryRpc = Rpc.make(
   },
 );
 
-const AgentModesRpcError = Schema.Union([AgentModesError, EnvironmentAuthorizationError]);
-const WsOmAgentModesSubscribeRpc = Rpc.make(WS_METHODS.omAgentModesSubscribe, {
-  payload: AgentModesSubscribeInput,
-  success: AgentModesDocument,
-  error: AgentModesRpcError,
+const AgentRolesRpcError = Schema.Union([AgentRolesError, EnvironmentAuthorizationError]);
+const WsOmAgentRolesSubscribeRpc = Rpc.make(WS_METHODS.omAgentRolesSubscribe, {
+  payload: AgentRolesSubscribeInput,
+  success: AgentRolesDocument,
+  error: AgentRolesRpcError,
   stream: true,
 });
-const WsOmAgentModesSaveRoleRpc = Rpc.make(WS_METHODS.omAgentModesSaveRole, {
-  payload: AgentModesSaveRoleInput,
-  success: AgentModesMutationResult,
-  error: AgentModesRpcError,
+const WsOmAgentRolesSaveRoleRpc = Rpc.make(WS_METHODS.omAgentRolesSaveRole, {
+  payload: AgentRolesSaveRoleInput,
+  success: AgentRolesMutationResult,
+  error: AgentRolesRpcError,
 });
-const WsOmAgentModesDeleteRoleRpc = Rpc.make(WS_METHODS.omAgentModesDeleteRole, {
-  payload: AgentModesDeleteInput,
-  success: AgentModesMutationResult,
-  error: AgentModesRpcError,
+const WsOmAgentRolesDeleteRoleRpc = Rpc.make(WS_METHODS.omAgentRolesDeleteRole, {
+  payload: AgentRolesDeleteRoleInput,
+  success: AgentRolesMutationResult,
+  error: AgentRolesRpcError,
 });
-const WsOmAgentModesSaveModeRpc = Rpc.make(WS_METHODS.omAgentModesSaveMode, {
-  payload: AgentModesSaveModeInput,
-  success: AgentModesMutationResult,
-  error: AgentModesRpcError,
+const WsOmAgentRolesResetBuiltinsRpc = Rpc.make(WS_METHODS.omAgentRolesResetBuiltins, {
+  payload: AgentRolesResetInput,
+  success: AgentRolesMutationResult,
+  error: AgentRolesRpcError,
 });
-const WsOmAgentModesDeleteModeRpc = Rpc.make(WS_METHODS.omAgentModesDeleteMode, {
-  payload: AgentModesDeleteInput,
-  success: AgentModesMutationResult,
-  error: AgentModesRpcError,
+const WsOmAgentRolesSetThreadSetupRpc = Rpc.make(WS_METHODS.omAgentRolesSetThreadSetup, {
+  payload: AgentRolesSetThreadSetupInput,
+  success: AgentRolesSetThreadSetupResult,
+  error: AgentRolesRpcError,
 });
-const WsOmAgentModesResetBuiltinsRpc = Rpc.make(WS_METHODS.omAgentModesResetBuiltins, {
-  payload: AgentModesResetInput,
-  success: AgentModesMutationResult,
-  error: AgentModesRpcError,
-});
-const WsOmAgentModesLaunchRpc = Rpc.make(WS_METHODS.omAgentModesLaunch, {
-  payload: AgentModesLaunchInput,
-  success: OrchestrationV2RpcSchemas.launchThread.output,
-  error: Schema.Union([
-    AgentModesError,
-    OrchestrationV2ThreadLaunchError,
-    EnvironmentAuthorizationError,
-  ]),
-});
-const WsOmAgentModesSubscribeRunRpc = Rpc.make(WS_METHODS.omAgentModesSubscribeRun, {
-  payload: AgentModesSubscribeRunInput,
-  success: AgentModesRunUpdate,
-  error: AgentModesRpcError,
+const WsOmAgentRolesSubscribeThreadRpc = Rpc.make(WS_METHODS.omAgentRolesSubscribeThread, {
+  payload: AgentRolesThreadInput,
+  success: AgentRolesThreadUpdate,
+  error: AgentRolesRpcError,
   stream: true,
 });
-const WsOmAgentModesSubscribeActiveRunsRpc = Rpc.make(WS_METHODS.omAgentModesSubscribeActiveRuns, {
-  payload: AgentModesSubscribeInput,
-  success: AgentModesActiveRuns,
-  error: AgentModesRpcError,
+const WsOmAgentRolesSubscribeActiveRpc = Rpc.make(WS_METHODS.omAgentRolesSubscribeActive, {
+  payload: AgentRolesSubscribeInput,
+  success: AgentRolesActiveThreads,
+  error: AgentRolesRpcError,
   stream: true,
 });
-const WsOmAgentModesRunUsageRpc = Rpc.make(WS_METHODS.omAgentModesRunUsage, {
-  payload: AgentModesRunUsageInput,
-  success: AgentModesRunUsage,
-  error: AgentModesRpcError,
+const WsOmAgentRolesControlRpc = Rpc.make(WS_METHODS.omAgentRolesControl, {
+  payload: AgentRolesControlInput,
+  success: AgentRolesMutationResult,
+  error: AgentRolesRpcError,
 });
-const WsOmAgentModesControlRpc = Rpc.make(WS_METHODS.omAgentModesControl, {
-  payload: AgentModesControlInput,
-  success: AgentModesMutationResult,
-  error: AgentModesRpcError,
-});
-
-const WsOmAgentModesFollowUpRpc = Rpc.make(WS_METHODS.omAgentModesFollowUp, {
-  payload: AgentModesFollowUpInput,
-  success: OrchestrationV2RpcSchemas.dispatchCommand.output,
-  error: AgentModesRpcError,
+const WsOmAgentRolesUsageRpc = Rpc.make(WS_METHODS.omAgentRolesUsage, {
+  payload: AgentRolesThreadInput,
+  success: AgentRolesUsage,
+  error: AgentRolesRpcError,
 });
 
 const WsSubscribeAuthAccessRpc = Rpc.make(WS_METHODS.subscribeAuthAccess, {
@@ -2705,18 +2680,15 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
 ) {}
 
 export const WsRpcGroup = RpcGroup.make(
-  WsOmAgentModesSubscribeRpc,
-  WsOmAgentModesSaveRoleRpc,
-  WsOmAgentModesDeleteRoleRpc,
-  WsOmAgentModesSaveModeRpc,
-  WsOmAgentModesDeleteModeRpc,
-  WsOmAgentModesResetBuiltinsRpc,
-  WsOmAgentModesLaunchRpc,
-  WsOmAgentModesSubscribeRunRpc,
-  WsOmAgentModesSubscribeActiveRunsRpc,
-  WsOmAgentModesControlRpc,
-  WsOmAgentModesFollowUpRpc,
-  WsOmAgentModesRunUsageRpc,
+  WsOmAgentRolesSubscribeRpc,
+  WsOmAgentRolesSaveRoleRpc,
+  WsOmAgentRolesDeleteRoleRpc,
+  WsOmAgentRolesResetBuiltinsRpc,
+  WsOmAgentRolesSetThreadSetupRpc,
+  WsOmAgentRolesSubscribeThreadRpc,
+  WsOmAgentRolesSubscribeActiveRpc,
+  WsOmAgentRolesControlRpc,
+  WsOmAgentRolesUsageRpc,
   WsIssuesListRpc,
   WsIssuesDetailRpc,
   WsIssuesCommentsRpc,

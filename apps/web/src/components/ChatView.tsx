@@ -328,9 +328,9 @@ import {
   type ComposerPromptHistory,
 } from "./chat/composerPromptHistory";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
-import { OM_AGENT_MODE_ORIGIN } from "@t3tools/contracts";
-import { AgentModePicker } from "~/om/agentModes/AgentModePicker";
-import { ThreadFlowPanel } from "~/om/agentModes/ThreadFlowPanel";
+import { OM_AGENT_ROLE_ORIGIN } from "@t3tools/contracts";
+import { DraftSetupBar } from "~/om/agentRoles/DraftSetupBar";
+import { ReviewPanel } from "~/om/agentRoles/ReviewPanel";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import {
   BranchRestoreConfirmHost,
@@ -1096,11 +1096,11 @@ export default function ChatView(props: ChatViewProps) {
     }
     // An agent step of a workflow run leads back to the run, which is where its work is read.
     const workflowRun = activeThread?.workflowRun ?? null;
-    // OM Code: an agent mode's role thread leads back to the thread its run started in.
-    if (workflowRun !== null && workflowRun.workflow === OM_AGENT_MODE_ORIGIN) {
+    // OM Code: a reviewer thread leads back to the thread whose work it reviews.
+    if (workflowRun !== null && workflowRun.workflow === OM_AGENT_ROLE_ORIGIN) {
       return {
         title: `${workflowRun.step}`,
-        relation: { label: gt`Role in an agent mode run`, actionLabel: gt`Open lead thread` },
+        relation: { label: gt`Reviews a thread's work`, actionLabel: gt`Open main thread` },
         open: (): void => {
           void navigate({
             to: "/$environmentId/$threadId",
@@ -4027,9 +4027,10 @@ export default function ChatView(props: ChatViewProps) {
                           activeProjectTitle={activeProject?.title ?? null}
                         />
                         {routeKind === "draft" && draftId ? (
-                          <AgentModePicker
+                          <DraftSetupBar
                             draftId={draftId}
                             environmentId={activeThread.environmentId}
+                            projectId={activeProject?.id ?? null}
                           />
                         ) : null}
                       </div>
@@ -4045,7 +4046,7 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     {routeKind === "server" ? (
-                      <ThreadFlowPanel
+                      <ReviewPanel
                         environmentId={activeThread.environmentId}
                         threadId={activeThread.id}
                       />

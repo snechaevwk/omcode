@@ -50,7 +50,7 @@ import { Route as ChatSettingsBrowserRouteImport } from './routes/_chat.settings
 import { Route as ChatSettingsBetaRouteImport } from './routes/_chat.settings.beta'
 import { Route as ChatSettingsArchivedRouteImport } from './routes/_chat.settings.archived'
 import { Route as ChatSettingsAppearanceRouteImport } from './routes/_chat.settings.appearance'
-import { Route as ChatSettingsAgentModesRouteImport } from './routes/_chat.settings.agent-modes'
+import { Route as ChatSettingsAgentRolesRouteImport } from './routes/_chat.settings.agent-roles'
 import { Route as ChatSettingsAccessRouteImport } from './routes/_chat.settings.access'
 import { Route as ChatSettingsAboutRouteImport } from './routes/_chat.settings.about'
 import { Route as ChatDraftDraftIdRouteImport } from './routes/_chat.draft.$draftId'
@@ -266,9 +266,9 @@ const ChatSettingsAppearanceRoute = ChatSettingsAppearanceRouteImport.update({
   path: '/appearance',
   getParentRoute: () => ChatSettingsRoute,
 } as any)
-const ChatSettingsAgentModesRoute = ChatSettingsAgentModesRouteImport.update({
-  id: '/agent-modes',
-  path: '/agent-modes',
+const ChatSettingsAgentRolesRoute = ChatSettingsAgentRolesRouteImport.update({
+  id: '/agent-roles',
+  path: '/agent-roles',
   getParentRoute: () => ChatSettingsRoute,
 } as any)
 const ChatSettingsAccessRoute = ChatSettingsAccessRouteImport.update({
@@ -320,7 +320,7 @@ export interface FileRoutesByFullPath {
   '/draft/$draftId': typeof ChatDraftDraftIdRoute
   '/settings/about': typeof ChatSettingsAboutRoute
   '/settings/access': typeof ChatSettingsAccessRoute
-  '/settings/agent-modes': typeof ChatSettingsAgentModesRoute
+  '/settings/agent-roles': typeof ChatSettingsAgentRolesRoute
   '/settings/appearance': typeof ChatSettingsAppearanceRoute
   '/settings/archived': typeof ChatSettingsArchivedRoute
   '/settings/beta': typeof ChatSettingsBetaRoute
@@ -368,7 +368,7 @@ export interface FileRoutesByTo {
   '/draft/$draftId': typeof ChatDraftDraftIdRoute
   '/settings/about': typeof ChatSettingsAboutRoute
   '/settings/access': typeof ChatSettingsAccessRoute
-  '/settings/agent-modes': typeof ChatSettingsAgentModesRoute
+  '/settings/agent-roles': typeof ChatSettingsAgentRolesRoute
   '/settings/appearance': typeof ChatSettingsAppearanceRoute
   '/settings/archived': typeof ChatSettingsArchivedRoute
   '/settings/beta': typeof ChatSettingsBetaRoute
@@ -418,7 +418,7 @@ export interface FileRoutesById {
   '/_chat/draft/$draftId': typeof ChatDraftDraftIdRoute
   '/_chat/settings/about': typeof ChatSettingsAboutRoute
   '/_chat/settings/access': typeof ChatSettingsAccessRoute
-  '/_chat/settings/agent-modes': typeof ChatSettingsAgentModesRoute
+  '/_chat/settings/agent-roles': typeof ChatSettingsAgentRolesRoute
   '/_chat/settings/appearance': typeof ChatSettingsAppearanceRoute
   '/_chat/settings/archived': typeof ChatSettingsArchivedRoute
   '/_chat/settings/beta': typeof ChatSettingsBetaRoute
@@ -468,7 +468,7 @@ export interface FileRouteTypes {
     | '/draft/$draftId'
     | '/settings/about'
     | '/settings/access'
-    | '/settings/agent-modes'
+    | '/settings/agent-roles'
     | '/settings/appearance'
     | '/settings/archived'
     | '/settings/beta'
@@ -516,7 +516,7 @@ export interface FileRouteTypes {
     | '/draft/$draftId'
     | '/settings/about'
     | '/settings/access'
-    | '/settings/agent-modes'
+    | '/settings/agent-roles'
     | '/settings/appearance'
     | '/settings/archived'
     | '/settings/beta'
@@ -565,7 +565,7 @@ export interface FileRouteTypes {
     | '/_chat/draft/$draftId'
     | '/_chat/settings/about'
     | '/_chat/settings/access'
-    | '/_chat/settings/agent-modes'
+    | '/_chat/settings/agent-roles'
     | '/_chat/settings/appearance'
     | '/_chat/settings/archived'
     | '/_chat/settings/beta'
@@ -896,11 +896,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatSettingsAppearanceRouteImport
       parentRoute: typeof ChatSettingsRoute
     }
-    '/_chat/settings/agent-modes': {
-      id: '/_chat/settings/agent-modes'
-      path: '/agent-modes'
-      fullPath: '/settings/agent-modes'
-      preLoaderRoute: typeof ChatSettingsAgentModesRouteImport
+    '/_chat/settings/agent-roles': {
+      id: '/_chat/settings/agent-roles'
+      path: '/agent-roles'
+      fullPath: '/settings/agent-roles'
+      preLoaderRoute: typeof ChatSettingsAgentRolesRouteImport
       parentRoute: typeof ChatSettingsRoute
     }
     '/_chat/settings/access': {
@@ -944,7 +944,7 @@ declare module '@tanstack/react-router' {
 interface ChatSettingsRouteChildren {
   ChatSettingsAboutRoute: typeof ChatSettingsAboutRoute
   ChatSettingsAccessRoute: typeof ChatSettingsAccessRoute
-  ChatSettingsAgentModesRoute: typeof ChatSettingsAgentModesRoute
+  ChatSettingsAgentRolesRoute: typeof ChatSettingsAgentRolesRoute
   ChatSettingsAppearanceRoute: typeof ChatSettingsAppearanceRoute
   ChatSettingsArchivedRoute: typeof ChatSettingsArchivedRoute
   ChatSettingsBetaRoute: typeof ChatSettingsBetaRoute
@@ -975,7 +975,7 @@ interface ChatSettingsRouteChildren {
 const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
   ChatSettingsAboutRoute: ChatSettingsAboutRoute,
   ChatSettingsAccessRoute: ChatSettingsAccessRoute,
-  ChatSettingsAgentModesRoute: ChatSettingsAgentModesRoute,
+  ChatSettingsAgentRolesRoute: ChatSettingsAgentRolesRoute,
   ChatSettingsAppearanceRoute: ChatSettingsAppearanceRoute,
   ChatSettingsArchivedRoute: ChatSettingsArchivedRoute,
   ChatSettingsBetaRoute: ChatSettingsBetaRoute,

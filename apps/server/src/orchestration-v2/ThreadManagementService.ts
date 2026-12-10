@@ -12,6 +12,7 @@ import type {
 import {
   type ChatAttachment,
   type OrchestrationMessageContext,
+  type OrchestrationV2Notification,
   CommandId,
   isDelegatedAppThread,
   isListedThreadLineage,
@@ -166,8 +167,9 @@ export interface ThreadManagementSendInput {
   readonly linkedSender?: OrchestrationV2LinkedSender;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
-  // OM Code: an agent mode follow-up carries the composer's context like any user message.
   readonly context?: OrchestrationMessageContext;
+  // OM Code: a review's message to the main agent shows as a notification, not as the user's.
+  readonly notification?: OrchestrationV2Notification;
   readonly modelSelection?: ModelSelection;
   readonly mode: ThreadManagementSendMode;
   /** Start a new provider session; the orchestrator queues it instead of steering. */
@@ -979,6 +981,7 @@ const make = Effect.gen(function* () {
       ...(input.linkedSender === undefined ? {} : { linkedSender: input.linkedSender }),
       text: input.text,
       ...(input.context === undefined ? {} : { context: input.context }),
+      ...(input.notification === undefined ? {} : { notification: input.notification }),
       attachments: input.attachments,
       ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
       ...(input.freshContext ? { freshContext: true } : {}),
