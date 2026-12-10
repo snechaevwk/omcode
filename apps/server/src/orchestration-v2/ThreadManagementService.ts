@@ -11,6 +11,7 @@ import type {
 } from "./ProjectionStore.ts";
 import {
   type ChatAttachment,
+  type OrchestrationMessageContext,
   CommandId,
   isDelegatedAppThread,
   isListedThreadLineage,
@@ -165,6 +166,8 @@ export interface ThreadManagementSendInput {
   readonly linkedSender?: OrchestrationV2LinkedSender;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
+  // OM Code: an agent mode follow-up carries the composer's context like any user message.
+  readonly context?: OrchestrationMessageContext;
   readonly modelSelection?: ModelSelection;
   readonly mode: ThreadManagementSendMode;
   /** Start a new provider session; the orchestrator queues it instead of steering. */
@@ -975,6 +978,7 @@ const make = Effect.gen(function* () {
       ...(input.senderThreadId === undefined ? {} : { senderThreadId: input.senderThreadId }),
       ...(input.linkedSender === undefined ? {} : { linkedSender: input.linkedSender }),
       text: input.text,
+      ...(input.context === undefined ? {} : { context: input.context }),
       attachments: input.attachments,
       ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
       ...(input.freshContext ? { freshContext: true } : {}),

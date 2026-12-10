@@ -1,3 +1,4 @@
+import { AgentRunThreadsSection } from "~/om/agentModes/AgentRunThreadsSection";
 import type {
   EditorId,
   EnvironmentId,
@@ -325,6 +326,16 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         return (
           <>
             <div className="group/details-items">
+              {/* OM Code: the threads of the agent mode run this thread is part of. Outside the
+                  orderable blocks, with a divider only when blocks follow it. */}
+              {props.draftId ? null : (
+                <div className="border-border/65 empty:hidden has-[+div_[data-thread-details-block]:not(:empty)]:border-b">
+                  <AgentRunThreadsSection
+                    environmentId={props.environmentId}
+                    threadId={props.threadId}
+                  />
+                </div>
+              )}
               <ThreadDetailsBlocks order={order} blocks={blocks} density={density} />
 
               {/* Shown only when no section above has content, so an emptied card can be refilled. */}

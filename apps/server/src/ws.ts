@@ -1,4 +1,5 @@
 import {
+  AgentModesError,
   AgentToolsListError,
   GitCommandError,
   OrchestrationDispatchCommandError,
@@ -141,6 +142,7 @@ import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts"
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
+import * as AgentModes from "./om/agentModes/AgentModes.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -1539,6 +1541,7 @@ export const layerWsRpc = (
       const threadViewers = yield* ThreadViewers.ThreadViewers;
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
+      const agentModes = yield* AgentModes.AgentModes;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -2520,6 +2523,58 @@ export const layerWsRpc = (
           Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
             Effect.andThen(scheduledTasks.rotateWebhookToken(input)),
           ),
+        [WS_METHODS.omAgentModesSubscribe]: (_input) => agentModes.document,
+        [WS_METHODS.omAgentModesSaveRole]: (input) =>
+          agentModes.saveRole(input.role).pipe(Effect.as({})),
+        [WS_METHODS.omAgentModesDeleteRole]: (input) =>
+          agentModes.deleteRole(input.id).pipe(Effect.as({})),
+        [WS_METHODS.omAgentModesSaveMode]: (input) =>
+          agentModes.saveMode(input.mode).pipe(Effect.as({})),
+        [WS_METHODS.omAgentModesDeleteMode]: (input) =>
+          agentModes.deleteMode(input.id).pipe(Effect.as({})),
+        [WS_METHODS.omAgentModesResetBuiltins]: (_input) =>
+          agentModes.resetBuiltins.pipe(Effect.as({})),
+        [WS_METHODS.omAgentModesLaunch]: (input) =>
+          agentModes
+            .launch(input, (launch) =>
+              startup
+                .enqueueCommand(
+                  threadLaunch
+                    .checkWorktreeBase({
+                      commandId: launch.commandId,
+                      projectId: launch.projectId,
+                      workspaceStrategy: launch.workspaceStrategy,
+                    })
+                    .pipe(
+                      Effect.andThen(ThreadMessageIntake.launchThread(launch)),
+                      Effect.provide(intakeContext),
+                    ),
+                )
+                .pipe(
+                  Effect.mapError(
+                    (cause) =>
+                      new AgentModesError({
+                        message:
+                          "message" in cause && typeof cause.message === "string"
+                            ? cause.message
+                            : "Failed to launch thread",
+                      }),
+                  ),
+                ),
+            )
+            .pipe(
+              Effect.map((result) => ({
+                ...result,
+                projection: projectThreadProjectionForWire(result.projection),
+              })),
+            ),
+        [WS_METHODS.omAgentModesSubscribeRun]: (input) =>
+          agentModes.run(input.runId).pipe(Stream.map((run) => ({ run }))),
+        [WS_METHODS.omAgentModesSubscribeActiveRuns]: () =>
+          agentModes.activeRuns.pipe(Stream.map((runs) => ({ runs }))),
+        [WS_METHODS.omAgentModesControl]: (input) => agentModes.control(input).pipe(Effect.as({})),
+        [WS_METHODS.omAgentModesFollowUp]: (input) => agentModes.followUp(input),
+        [WS_METHODS.omAgentModesRunUsage]: (input) => agentModes.runUsage(input.runId),
         [WS_METHODS.guestShareCreate]: (input) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(guestShares.create(input)),

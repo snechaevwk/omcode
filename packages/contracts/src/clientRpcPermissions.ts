@@ -86,6 +86,13 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
+  // OM Code agent modes: editing roles and modes decides what later runs' agents are told.
+  [WS_METHODS.omAgentModesSaveRole]: AuthOrchestrationOperateScope,
+  [WS_METHODS.omAgentModesDeleteRole]: AuthOrchestrationOperateScope,
+  [WS_METHODS.omAgentModesSaveMode]: AuthOrchestrationOperateScope,
+  [WS_METHODS.omAgentModesDeleteMode]: AuthOrchestrationOperateScope,
+  [WS_METHODS.omAgentModesResetBuiltins]: AuthOrchestrationOperateScope,
+  [WS_METHODS.omAgentModesControl]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // An answer, a resume and a cancel each decide what a run's agents do next.
   [WS_METHODS.workflowsAnswer]: AuthOrchestrationOperateScope,
