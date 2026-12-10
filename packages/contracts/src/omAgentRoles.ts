@@ -1,6 +1,6 @@
-// OM Code fork: agent roles. A thread's main agent does the work. Reviewers (the Critic, the
-// Guard and any the user adds) check it in threads of their own, and the work ends with a pull
-// request or a summary.
+// OM Code fork: reviewers. A thread's main agent does the work. Reviewers (the Critic, the Guard
+// and any the user adds) check it in threads of their own, and the work ends with a pull request
+// or a summary.
 import * as Schema from "effect/Schema";
 
 import { ModelSelection } from "./modelSelection.ts";
@@ -9,11 +9,10 @@ import { ThreadUsageSummary } from "./omThreadUsage.ts";
 const Slug = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,47}$/));
 
 /**
- * `critic` checks the work against what the user asked, `guard` rates whether it can ship,
- * `reviewer` is a critic with the user's own focus, and `implementer` is the model the main
- * agent hands independent parts of a plan to.
+ * `critic` checks the work against what the user asked, `guard` rates whether it can ship, and
+ * `reviewer` is a critic with the user's own focus.
  */
-export const AgentRoleKind = Schema.Literals(["critic", "guard", "reviewer", "implementer"]);
+export const AgentRoleKind = Schema.Literals(["critic", "guard", "reviewer"]);
 export type AgentRoleKind = typeof AgentRoleKind.Type;
 
 export const AgentRole = Schema.Struct({
@@ -36,13 +35,9 @@ export const AgentRolesDocument = Schema.Struct({
 });
 export type AgentRolesDocument = typeof AgentRolesDocument.Type;
 
-/** Roles that review a thread's work, in the order their results are shown. */
-export const reviewerRoles = (roles: ReadonlyArray<AgentRole>): ReadonlyArray<AgentRole> =>
-  roles.filter((role) => role.kind !== "implementer");
-
 /** How a thread runs around its main agent. */
 export const ThreadSetup = Schema.Struct({
-  /** The main agent plans first, with a "done when" list, and may hand parts to implementers. */
+  /** The main agent plans first, with a "done when" list, and may hand parts to subagents. */
   plan: Schema.Boolean,
   /** Ids of the reviewer roles that check the work after a turn that changed files. */
   reviewers: Schema.Array(Slug),

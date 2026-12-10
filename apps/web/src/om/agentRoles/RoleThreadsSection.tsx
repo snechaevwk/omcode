@@ -84,7 +84,7 @@ export function RoleThreadsSection({
     ...Object.entries(state?.roleThreads ?? {}),
   ];
   return (
-    <ThreadDetailsSection headingId="thread-details-agent-roles-heading" title={gt`Agent roles`}>
+    <ThreadDetailsSection headingId="thread-details-agents-heading" title={gt`Agents`}>
       {isMain ? (
         <ThreadSetupBar
           className={THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS}

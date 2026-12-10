@@ -1,49 +1,122 @@
-// How a thread runs around its main agent, as toggles: plan first, its reviewers, autonomy, and
-// whether the work ends with a pull request. A new thread's draft and a running thread share it.
-import { Link } from "@tanstack/react-router";
-import { type AgentRole, reviewerRoles, type ThreadSetup } from "@t3tools/contracts";
-import { useGT } from "gt-react";
-import { BotIcon, ListChecksIcon, Settings2Icon } from "lucide-react";
-import type { ReactNode } from "react";
+// How a thread runs around its main agent: plan first, autonomy, whether the work ends with a pull
+// request, and its reviewers. A new thread's draft and a running thread share it.
+import { useNavigate } from "@tanstack/react-router";
+import type { AgentRole, ThreadSetup } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
+import { ChevronDownIcon } from "lucide-react";
 
-import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
-import { Toggle } from "~/components/ui/toggle";
+import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "~/components/ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 
-function SetupToggle({
-  pressed,
+function SetupCheckbox({
+  checked,
   disabled,
   label,
   hint,
-  onPressedChange,
-  children,
+  onCheckedChange,
 }: {
-  readonly pressed: boolean;
+  readonly checked: boolean;
   readonly disabled: boolean;
   readonly label: string;
   readonly hint: string;
-  readonly onPressedChange: (pressed: boolean) => void;
-  readonly children: ReactNode;
+  readonly onCheckedChange: (checked: boolean) => void;
 }) {
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <Toggle
-            variant="outline"
-            size="xs"
-            aria-label={label}
-            pressed={pressed}
-            disabled={disabled}
-            onPressedChange={onPressedChange}
-          />
+          <label className="flex cursor-pointer items-center gap-1.5 text-sm text-foreground has-disabled:cursor-not-allowed has-disabled:opacity-64" />
         }
       >
-        {children}
+        <Checkbox checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
+        {label}
       </TooltipTrigger>
       <TooltipPopup className="max-w-64">{hint}</TooltipPopup>
     </Tooltip>
+  );
+}
+
+function ReviewersMenu({
+  roles,
+  chosen,
+  disabled,
+  onChange,
+}: {
+  readonly roles: ReadonlyArray<AgentRole>;
+  readonly chosen: ReadonlyArray<string>;
+  readonly disabled: boolean;
+  readonly onChange: (reviewers: ReadonlyArray<string>) => void;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const names = roles.filter((role) => chosen.includes(role.id)).map((role) => role.name);
+  const toggle = (id: string, on: boolean) =>
+    // Kept in the order the reviewers are listed, which is the order their results show.
+    onChange(
+      roles
+        .map((role) => role.id)
+        .filter((candidate) => (candidate === id ? on : chosen.includes(candidate))),
+    );
+  return (
+    <Menu>
+      <MenuTrigger
+        render={<Button variant="ghost" size="sm" disabled={disabled} />}
+        className="min-w-0 max-w-full"
+      >
+        <span className="font-normal text-muted-foreground">
+          <T>Reviewers:</T>
+        </span>
+        <span
+          className={cn(
+            "min-w-0 truncate font-normal",
+            names.length === 0 && "text-muted-foreground",
+          )}
+        >
+          {names.length === 0 ? gt({ context: "no reviewers chosen" })`none` : names.join(", ")}
+        </span>
+        <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+      </MenuTrigger>
+      <MenuPopup align="start" className="max-w-80">
+        <MenuGroup>
+          <MenuGroupLabel>
+            <T>Check the work after each turn that changes files</T>
+          </MenuGroupLabel>
+          {roles.map((role) => (
+            <MenuCheckboxItem
+              key={role.id}
+              checked={chosen.includes(role.id)}
+              closeOnClick={false}
+              onCheckedChange={(on) => toggle(role.id, on)}
+            >
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate">{role.name}</span>
+                {role.description.trim() === "" ? null : (
+                  <span className="line-clamp-2 text-xs text-muted-foreground">
+                    {role.description}
+                  </span>
+                )}
+              </span>
+            </MenuCheckboxItem>
+          ))}
+        </MenuGroup>
+        <MenuSeparator />
+        <MenuItem onClick={() => void navigate({ to: "/settings/reviewers" })}>
+          <T>Manage reviewers…</T>
+        </MenuItem>
+      </MenuPopup>
+    </Menu>
   );
 }
 
@@ -61,78 +134,35 @@ export function ThreadSetupBar({
   readonly onChange: (setup: ThreadSetup) => void;
 }) {
   const gt = useGT();
-  const reviewers = reviewerRoles(roles);
-  const toggleReviewer = (id: string, on: boolean) =>
-    onChange({
-      ...setup,
-      // Kept in the order the roles are listed, which is the order their results show.
-      reviewers: reviewers
-        .map((role) => role.id)
-        .filter((candidate) => (candidate === id ? on : setup.reviewers.includes(candidate))),
-    });
   return (
-    <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
-      <SetupToggle
-        pressed={setup.plan}
+    <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-1.5", className)}>
+      <SetupCheckbox
+        checked={setup.plan}
         disabled={disabled}
         label={gt`Plan first`}
-        hint={gt`The agent writes a plan with a "done when" list first, and may hand independent parts to implementers.`}
-        onPressedChange={(plan) => onChange({ ...setup, plan })}
-      >
-        <ListChecksIcon />
-        {gt`Plan first`}
-      </SetupToggle>
-      {reviewers.map((role) => (
-        <SetupToggle
-          key={role.id}
-          pressed={setup.reviewers.includes(role.id)}
-          disabled={disabled}
-          label={role.name}
-          hint={role.description}
-          onPressedChange={(on) => toggleReviewer(role.id, on)}
-        >
-          <span
-            aria-hidden
-            className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: role.color }}
-          />
-          {role.name}
-        </SetupToggle>
-      ))}
-      <SetupToggle
-        pressed={setup.autonomous}
+        hint={gt`The agent writes a plan with a "done when" list before it changes code, and waits for your approval unless Autonomous is on. It may hand independent parts to subagents.`}
+        onCheckedChange={(plan) => onChange({ ...setup, plan })}
+      />
+      <SetupCheckbox
+        checked={setup.autonomous}
         disabled={disabled}
         label={gt`Autonomous`}
         hint={gt`Agents decide instead of asking you, and log their decisions in docs/decisions in the checkout.`}
-        onPressedChange={(autonomous) => onChange({ ...setup, autonomous })}
-      >
-        <BotIcon />
-        {gt`Autonomous`}
-      </SetupToggle>
-      <SetupToggle
-        pressed={setup.outcome === "pull_request"}
+        onCheckedChange={(autonomous) => onChange({ ...setup, autonomous })}
+      />
+      <SetupCheckbox
+        checked={setup.outcome === "pull_request"}
         disabled={disabled}
         label={gt`Pull request`}
         hint={gt`When the work is done and reviewed, OM Code commits it, pushes the branch and opens a pull request. Off: the agent ends with a summary.`}
-        onPressedChange={(on) => onChange({ ...setup, outcome: on ? "pull_request" : "summary" })}
-      >
-        <PullRequestGlyph.pullRequest />
-        {gt`Pull request`}
-      </SetupToggle>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Link
-              to="/settings/agent-roles"
-              className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-              aria-label={gt`Agent roles settings`}
-            />
-          }
-        >
-          <Settings2Icon className="size-3.5" />
-        </TooltipTrigger>
-        <TooltipPopup>{gt`Models and instructions for each role`}</TooltipPopup>
-      </Tooltip>
+        onCheckedChange={(on) => onChange({ ...setup, outcome: on ? "pull_request" : "summary" })}
+      />
+      <ReviewersMenu
+        roles={roles}
+        chosen={setup.reviewers}
+        disabled={disabled}
+        onChange={(reviewers) => onChange({ ...setup, reviewers })}
+      />
     </div>
   );
 }

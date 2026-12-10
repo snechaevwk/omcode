@@ -1,6 +1,6 @@
 /**
- * Settings → Agent roles (OM Code fork feature): the reviewers a thread can pick and the model the
- * main agent hands plan parts to. They live on the server, one document per environment.
+ * Settings → Reviewers (OM Code fork feature): the reviewers a thread can pick. They live on the
+ * server, one document per environment.
  */
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -38,10 +38,9 @@ const KIND_LABELS: Record<AgentRoleKind, string> = {
   critic: msg("Critic"),
   guard: msg("Release gate"),
   reviewer: msg("Reviewer"),
-  implementer: msg("Implementer"),
 };
 
-export function AgentRolesSettings() {
+export function ReviewersSettings() {
   const gt = useGT();
   const m = useMessages();
   const { scope } = useSettingsScope();
@@ -72,7 +71,7 @@ export function AgentRolesSettings() {
     return (
       <SettingsPageContainer>
         <p className="px-4 text-sm text-muted-foreground">
-          {query.error ?? gt`Loading agent roles…`}
+          {query.error ?? gt`Loading reviewers…`}
         </p>
       </SettingsPageContainer>
     );
@@ -95,8 +94,8 @@ export function AgentRolesSettings() {
   return (
     <SettingsPageContainer>
       <SettingsSection
-        id="agent-roles"
-        title={gt`Agent roles`}
+        id="reviewers"
+        title={gt`Reviewers`}
         variant="plain"
         headerAction={
           <Button
@@ -114,8 +113,8 @@ export function AgentRolesSettings() {
           <T>
             A thread's main agent does the work. Pick reviewers for a thread when you start it, or
             in its details panel later: after a turn that changes files, each checks the work in a
-            thread of its own, and the main agent fixes or rejects what blocks. Each role runs the
-            model you pick here; a different model family than the main agent catches more.
+            thread of its own, and the main agent fixes or rejects what blocks. Each reviewer runs
+            the model you pick here; a different model family than the main agent catches more.
           </T>
         </p>
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
@@ -160,23 +159,21 @@ export function AgentRolesSettings() {
                     <PencilIcon />
                     <T>Edit</T>
                   </MenuItem>
-                  {role.kind === "implementer" ? null : (
-                    <MenuItem
-                      onClick={() =>
-                        setEditing({
-                          role: {
-                            ...role,
-                            kind: "reviewer",
-                            id: slugify(`${role.id}-copy`, roleIds),
-                            name: gt`${{ name: role.name }} copy`,
-                          },
-                        })
-                      }
-                    >
-                      <CopyIcon />
-                      <T>Duplicate as a reviewer</T>
-                    </MenuItem>
-                  )}
+                  <MenuItem
+                    onClick={() =>
+                      setEditing({
+                        role: {
+                          ...role,
+                          kind: "reviewer",
+                          id: slugify(`${role.id}-copy`, roleIds),
+                          name: gt`${{ name: role.name }} copy`,
+                        },
+                      })
+                    }
+                  >
+                    <CopyIcon />
+                    <T>Duplicate</T>
+                  </MenuItem>
                   <MenuSeparator />
                   <MenuItem
                     variant="destructive"
@@ -208,8 +205,8 @@ export function AgentRolesSettings() {
             disabled={!canEdit}
             onClick={async () => {
               const confirmed = await requestConfirmDialog(
-                gt`Restore the built-in roles?
-Your edits to the Critic, Guard and Implementer are replaced. Reviewers you made stay.`,
+                gt`Restore the built-in reviewers?
+Your edits to the Critic and Guard are replaced. Reviewers you made stay.`,
               );
               if (confirmed !== true) return;
               report(
@@ -231,7 +228,10 @@ Your edits to the Critic, Guard and Implementer are replaced. Reviewers you made
           isNew={editing.role === null || !roleIds.has(editing.role.id)}
           takenIds={roleIds}
           onSave={async (role) =>
-            report(gt`Could not save the role`, await saveRole({ environmentId, input: { role } }))
+            report(
+              gt`Could not save the reviewer`,
+              await saveRole({ environmentId, input: { role } }),
+            )
           }
           onClose={() => setEditing(null)}
         />

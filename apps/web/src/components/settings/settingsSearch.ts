@@ -32,7 +32,7 @@ export type SettingsPath =
   | "/settings/browser"
   | "/settings/devices"
   | "/settings/scheduled-tasks"
-  | "/settings/agent-roles"
+  | "/settings/reviewers"
   | "/settings/source-control"
   | "/settings/worktrees"
   | "/settings/connections"
@@ -111,7 +111,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
-  "/settings/agent-roles": msg("Agent roles"),
+  "/settings/reviewers": msg("Reviewers"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
@@ -160,7 +160,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/browser",
       "/settings/devices",
       "/settings/scheduled-tasks",
-      "/settings/agent-roles",
+      "/settings/reviewers",
     ],
   },
   {
@@ -1163,10 +1163,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/scheduled-tasks",
   },
   {
-    id: "agent-roles",
-    title: msg("Agent roles"),
-    to: "/settings/agent-roles",
-    searchTerms: [msg("reviewer critic guard implementer autonomous pull request model")],
+    id: "reviewers",
+    title: msg("Reviewers"),
+    to: "/settings/reviewers",
+    searchTerms: [msg("agent roles critic guard review autonomous pull request model")],
   },
   {
     id: "agent-browser-access",
@@ -1600,7 +1600,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/access": "connections",
   "/settings/secrets": null,
   "/settings/scheduled-tasks": null,
-  "/settings/agent-roles": null,
+  "/settings/reviewers": null,
   "/settings/maintenance": null,
   "/settings/labs": null,
   "/settings/about": null,

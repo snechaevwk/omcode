@@ -119,9 +119,9 @@ describe("agent role review cycles", () => {
     expect(none.state.status).toBe("publishing");
   });
 
-  it("ignores reviewers that were deleted or are not reviewers", () => {
+  it("ignores reviewers that were deleted", () => {
     const { findings, guard: found } = setupReviewers(
-      record({ reviewers: ["critic", "gone", "implementer", "guard"] }),
+      record({ reviewers: ["critic", "gone", "guard"] }),
       roles,
     );
     expect(findings.map((role) => role.id)).toEqual(["critic"]);
@@ -216,17 +216,12 @@ describe("guard verdict", () => {
 });
 
 describe("agent role prompts", () => {
-  it("names the implementer's model for delegated plan parts", () => {
-    const implementer = {
-      ...BUILTIN_ROLES.find((role) => role.kind === "implementer")!,
-      model: { instanceId: "codex", model: "gpt-6" } as AgentRole["model"],
-    };
+  it("tells the main agent how the setup runs", () => {
     const text = leadInstructions({
       setup: { plan: true, reviewers: [], autonomous: true, outcome: "pull_request" },
       reviewers: [],
-      implementer,
     });
-    expect(text).toContain('(target {"providerInstanceId":"codex","model":"gpt-6"})');
+    expect(text).toContain("hand them to subagents");
     expect(text).toContain("docs/decisions/<branch>.md");
     expect(text).toContain("Do not commit, push or open a pull request");
   });

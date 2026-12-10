@@ -28,36 +28,36 @@ OM Code is a GUI for the coding agents on your machine, with web, desktop, and m
 - **Routines** — prompts that run on a schedule, per project (including **No project**). Click the calendar icon on a project header, choose **Routines…** from its menu, or run **Project routines** from the command palette to create, edit, pause, run, or delete them. The list shows each routine's next run and how its last run went. Each run starts a new thread under **Routines** inside the project; the group opens by itself while a run is still active. Routines are scheduled tasks, so they also appear in **Settings → Scheduled tasks**. They run only while OM Code is running: a daily or weekly run is skipped if the app was closed for more than 10 minutes past its time.
 - **Scheduled tasks shortcut** — a calendar icon next to Usage at the bottom of the sidebar opens **Settings → Scheduled tasks**; hover it to see each task's schedule and next run.
 - **Token usage and cost** — per-thread token usage and estimated cost, including a configurable thread-row item on web and mobile.
-- **Agent roles** — one agent does the work; reviewers you pick check it in threads of their own: the **Critic** checks that it does what you asked, and the **Guard** rates whether it can go to production. Turn on **Autonomous** to let agents decide instead of asking you, and **Pull request** to end with one. See [Agent roles](#agent-roles) below.
+- **Reviewers** — one agent does the work; reviewers you pick check it in threads of their own: the **Critic** checks that it does what you asked, and the **Guard** rates whether it can go to production. Turn on **Autonomous** to let agents decide instead of asking you, and **Pull request** to end with one. See [Reviewers](#reviewers) below.
 - **Chat column beside the thread details panel** — on wide windows the chat is centered in the space left of the floating thread details panel, instead of on the whole window.
 
 Everything else follows upstream.
 
-## Agent roles
+## Reviewers
 
 A thread is always one main agent doing the work, as usual. Around it, you choose:
 
 - **Reviewers.** After a turn of the main agent that changes files, each reviewer checks the changes in a thread of its own. It sees your request and the changes, never the main agent's reasoning, so it judges the result rather than the intent.
   - **Critic**: does the change do what you asked, and does it work? It turns your request into a checklist, looks for work you did not ask for, tries to break the change, and checks the main agent's claims. A finding blocks only with evidence (a file and line, or a command and what it printed). Blocking findings go back to the main agent, which fixes each one or rejects it with a reason; the Critic then checks again, once.
   - **Guard**: can this go to production? It rates five areas as low, medium or high risk, or unknown: production impact (how deep the change goes, breaking changes, rollback), security, verification (tests that cover the change and pass), docs and clarity, and alignment with the repository's rules. Any high or unknown holds the change; any medium ships it with notes. The Guard never edits code and never loops.
-  - Your own reviewers, with their own focus, in **Settings → Agent roles**.
-- **Plan first.** The main agent writes a plan with a "done when" list before it changes code, and waits for you to approve it. Independent parts of the plan can go to **implementers**: child threads on the model you pick for the Implementer role.
+  - Your own reviewers, with their own focus, in **Settings → Reviewers**.
+- **Plan first.** The main agent writes a plan with a "done when" list before it changes code, and waits for you to approve it. It may hand independent parts of the plan to subagents.
 - **Autonomous.** Agents do not ask you or wait for approval. They decide, and log each decision (the options, the choice, why, and how to undo it) in `docs/decisions/<branch>.md` in the checkout, which is committed with the work. They still stop instead of deciding when a step is hard to undo or reaches past the task, such as deleting data, force-pushing or deploying. Pair it with the **Auto** or **Full access** permission mode, or the agent waits for approvals.
 - **Pull request.** When the work is done and reviewed, OM Code commits it, pushes the branch and opens a pull request. Its description carries the review results and the Guard's ratings. When the Guard holds a change, an autonomous thread opens it as a draft; otherwise you choose whether to open it. Without this, the main agent ends with a summary and links. Changes the main agent makes in other repositories are published by the agent itself, from inside each checkout.
 
-![Setting up a new thread: Critic, Guard and a pull request](./fork/screenshots/agent-roles-setup.png)
+![Setting up a new thread: Critic, Guard and a pull request](./fork/screenshots/reviewers-setup.png)
 
-**Set it up.** Pick these under the headline of a new thread; the next new thread in the project starts with the same choice. In a running thread, change them in the thread details panel. Your message stays what you typed; a small chip after it carries the setup to the agent.
+**Set it up.** Tick these under the headline of a new thread, and pick reviewers from the **Reviewers** menu; the next new thread in the project starts with the same choice. In a running thread, change them in the thread details panel. Your message stays what you typed; a small chip after it carries the setup to the agent.
 
-**Follow the review.** A panel above the composer shows each reviewer's verdict, the Guard's ratings, what the main agent fixed or rejected, the pull request, and the tokens and cost per role. Open any reviewer's thread from the panel or the thread details panel to read its full review, or talk to it. **Review now** checks the current changes; **Stop review** stops a review. A message you send while a review runs stops it, since it reviews changes you have moved on from.
+**Follow the review.** A panel above the composer shows each reviewer's verdict, the Guard's ratings, what the main agent fixed or rejected, the pull request, and the tokens and cost per reviewer. Open any reviewer's thread from the panel or the thread details panel to read its full review, or talk to it. **Review now** checks the current changes; **Stop review** stops a review. A message you send while a review runs stops it, since it reviews changes you have moved on from.
 
-![The review panel: the Guard's ratings, and the pushed branch](./fork/screenshots/agent-roles-review.png)
+![The review panel: the Guard's ratings, and the pushed branch](./fork/screenshots/reviewers-review.png)
 
-**Pick models.** Each role runs the model you set in **Settings → Agent roles**, or the thread's own. A reviewer on a different model family than the main agent catches more.
+**Pick models.** Each reviewer runs the model you set in **Settings → Reviewers**, or the thread's own. A reviewer on a different model family than the main agent catches more. Built-in reviewers already know their job; instructions you add there go on top of it.
 
-![Settings → Agent roles](./fork/screenshots/agent-roles-settings.png)
+![Settings → Reviewers](./fork/screenshots/reviewers-settings.png)
 
-Agent roles run on web and desktop; the mobile app doesn't have them yet. Reviewers are told not to edit files; agents are not technically stopped from editing.
+Reviewers run on web and desktop; the mobile app doesn't have them yet. Reviewers are told not to edit files; agents are not technically stopped from editing.
 
 ## Running from source
 

@@ -3,7 +3,7 @@
 // work is published. A thread's record is saved after every move, and turn command ids derive
 // from the thread and a counter, so a restart waits for the turns it had started.
 import {
-  type AgentRole,
+  AgentRole,
   AgentRolesDocument,
   AgentRolesError,
   type AgentRolesActiveThread,
@@ -103,7 +103,21 @@ const because =
   (cause: unknown): AgentRolesError =>
     fail(`${what}: ${cause instanceof Error ? cause.message : String(cause)}`);
 
-const decodeDocument = Schema.decodeUnknownEffect(Schema.fromJsonString(AgentRolesDocument));
+// Roles of a kind this version does not know, such as the removed implementer, are dropped rather
+// than failing the whole file and losing the user's reviewers.
+const decodeStoredDocument = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Struct({ version: Schema.Literal(1), roles: Schema.Array(Schema.Unknown) }),
+  ),
+);
+const decodeRole = Schema.decodeUnknownOption(AgentRole);
+const decodeDocument = (text: string) =>
+  decodeStoredDocument(text).pipe(
+    Effect.map((stored): AgentRolesDocument => ({
+      version: 1,
+      roles: stored.roles.flatMap((role) => Option.toArray(decodeRole(role))),
+    })),
+  );
 const encodeDocument = Schema.encodeEffect(Schema.fromJsonString(AgentRolesDocument));
 const decodeRecord = Schema.decodeUnknownEffect(Schema.fromJsonString(ThreadRecord));
 const encodeRecord = Schema.encodeEffect(Schema.fromJsonString(ThreadRecord));
@@ -175,7 +189,7 @@ const make = Effect.gen(function* () {
     Effect.tapError((error) =>
       error._tag === "PlatformError" && error.reason._tag === "NotFound"
         ? Effect.void
-        : Effect.logWarning("Agent roles file could not be read; using built-ins until saved", {
+        : Effect.logWarning("Reviewers file could not be read; using built-ins until saved", {
             error: String(error),
           }),
     ),
@@ -222,7 +236,7 @@ const make = Effect.gen(function* () {
       Effect.flatMap((all) => {
         const record = all.get(threadId);
         return record === undefined
-          ? Effect.fail(fail("This thread has no agent roles setup."))
+          ? Effect.fail(fail("This thread has no reviewers or setup."))
           : Effect.succeed(record);
       }),
     );
@@ -259,9 +273,8 @@ const make = Effect.gen(function* () {
       setup,
       reviewers: setup.reviewers.flatMap((id) => {
         const role = roles.find((candidate) => candidate.id === id);
-        return role === undefined || role.kind === "implementer" ? [] : [role];
+        return role === undefined ? [] : [role];
       }),
-      implementer: roles.find((role) => role.kind === "implementer"),
     });
     return { instructions, instructionsKey: instructionsKey(instructions) };
   };
@@ -273,13 +286,13 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const next = yield* change(yield* SubscriptionRef.get(documentRef));
         const text = yield* encodeDocument(next).pipe(
-          Effect.mapError(because("Could not encode agent roles")),
+          Effect.mapError(because("Could not encode reviewers")),
         );
         yield* atomic(
           writeFileStringAtomically({ filePath: documentPath, contents: `${text}\n` }),
-        ).pipe(Effect.mapError(because("Could not save agent roles")));
+        ).pipe(Effect.mapError(because("Could not save reviewers")));
         yield* SubscriptionRef.set(documentRef, next);
-        // A reviewer's name or the implementer's model is part of what main agents are told.
+        // A reviewer's name is part of what main agents are told.
         for (const record of (yield* SubscriptionRef.get(records)).values()) {
           const fresh = setupInstructions(record.state.setup, next.roles);
           if (fresh.instructionsKey === record.state.instructionsKey) continue;
@@ -292,13 +305,13 @@ const make = Effect.gen(function* () {
     );
 
   const saveRole = Effect.fn("AgentRoles.saveRole")(function* (role: AgentRole) {
-    if (role.name.trim() === "") return yield* fail("The role needs a name.");
+    if (role.name.trim() === "") return yield* fail("The reviewer needs a name.");
     yield* changeDocument((current) => {
       const existing = current.roles.find((candidate) => candidate.id === role.id);
       if (existing !== undefined && existing.kind !== role.kind)
-        return Effect.fail(fail("A role's kind cannot change."));
+        return Effect.fail(fail("A reviewer's kind cannot change."));
       if (existing === undefined && role.kind !== "reviewer")
-        return Effect.fail(fail("New roles are reviewers."));
+        return Effect.fail(fail("New reviewers have the reviewer kind."));
       return Effect.succeed({ ...current, roles: upsert(current.roles, role) });
     });
   });
@@ -325,9 +338,7 @@ const make = Effect.gen(function* () {
     const roles = (yield* SubscriptionRef.get(documentRef)).roles;
     const setup: ThreadSetup = {
       ...input.setup,
-      reviewers: input.setup.reviewers.filter((id) =>
-        roles.some((role) => role.id === id && role.kind !== "implementer"),
-      ),
+      reviewers: input.setup.reviewers.filter((id) => roles.some((role) => role.id === id)),
     };
     const fresh = setupInstructions(setup, roles);
     const existing = (yield* SubscriptionRef.get(records)).get(input.threadId);

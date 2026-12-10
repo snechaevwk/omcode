@@ -37,24 +37,12 @@ const truncate = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max)}…` : text;
 
 /** The `delegate_task` target that runs a role's model. */
-const delegateTarget = (role: AgentRole): string | null =>
-  role.model === null
-    ? null
-    : JSON.stringify({
-        providerInstanceId: role.model.instanceId,
-        model: role.model.model,
-        ...(role.model.options === undefined || role.model.options.length === 0
-          ? {}
-          : { options: role.model.options }),
-      });
-
 /** What the main agent is told about the thread's setup; a chip on a user message carries it. */
 export const leadInstructions = (input: {
   readonly setup: ThreadSetup;
   readonly reviewers: ReadonlyArray<AgentRole>;
-  readonly implementer: AgentRole | undefined;
 }): string => {
-  const { setup, reviewers, implementer } = input;
+  const { setup, reviewers } = input;
   const parts = [
     "How this thread runs, as the user set it up in OM Code. It holds for the whole thread.",
   ];
@@ -69,12 +57,11 @@ export const leadInstructions = (input: {
     );
   }
   if (setup.plan) {
-    const target = implementer === undefined ? null : delegateTarget(implementer);
     parts.push(
       [
         "## Plan first",
         `Before you change code, write a plan with a "Done when" list: the commands or tests that will show the request is met. ${setup.autonomous ? "Put it at the top of the decision log, then carry it out." : "Then end your turn and wait: the user approves the plan, or changes it, before you change any code."}`,
-        `When parts of the plan touch separate files and do not depend on each other, hand them to implementers with \`delegate_task\`${target === null ? "" : ` (target ${target})`} so they run at the same time. Give each one its files and its "Done when" checks, and leave \`isolation\` at its default so their edits land in this checkout. Then check and integrate their work yourself. Do small or tightly linked work yourself; a handoff costs the context you already have.`,
+        'When parts of the plan touch separate files and do not depend on each other, hand them to subagents so they run at the same time. Give each one its files and its "Done when" checks, and have them work in this checkout, not a separate worktree. Then check and integrate their work yourself. Do small or tightly linked work yourself; a handoff costs the context you already have.',
       ].join("\n\n"),
     );
   }

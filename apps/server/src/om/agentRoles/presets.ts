@@ -1,4 +1,4 @@
-// The roles a fresh install starts with. Models are left to the thread so they work with whatever
+// The reviewers a fresh install starts with. Models are left to the thread so they work with whatever
 // providers are set up; the Critic catches more on a different model family than the main agent.
 import type { AgentRole, AgentRolesDocument } from "@t3tools/contracts";
 
@@ -23,18 +23,7 @@ const guard: AgentRole = {
   model: null,
 };
 
-const implementer: AgentRole = {
-  id: "implementer",
-  name: "Implementer",
-  description:
-    "The model the main agent hands independent parts of a plan to, in threads of their own.",
-  color: "#2f9e72",
-  kind: "implementer",
-  instructions: "",
-  model: null,
-};
-
-export const BUILTIN_ROLES: ReadonlyArray<AgentRole> = [critic, guard, implementer];
+export const BUILTIN_ROLES: ReadonlyArray<AgentRole> = [critic, guard];
 
 export const defaultDocument = (): AgentRolesDocument => ({
   version: 1,

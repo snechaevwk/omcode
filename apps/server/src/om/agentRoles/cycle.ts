@@ -69,7 +69,7 @@ export const setupReviewers = (
 ): { readonly findings: ReadonlyArray<AgentRole>; readonly guard: AgentRole | undefined } => {
   const chosen = record.state.setup.reviewers.flatMap((id) => {
     const role = roles.find((candidate) => candidate.id === id);
-    return role === undefined || role.kind === "implementer" ? [] : [role];
+    return role === undefined ? [] : [role];
   });
   return {
     findings: chosen.filter((role) => role.kind !== "guard"),

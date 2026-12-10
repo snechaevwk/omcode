@@ -1,12 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   type AgentRole,
+  type AgentRoleKind,
   type EnvironmentId,
   type ModelSelection,
   type ProviderInstanceId,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
-import { T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { ProviderModelPicker } from "~/components/chat/ProviderModelPicker";
@@ -32,6 +33,19 @@ import { getDefaultProviderInstanceModel, providerInstanceEntriesFor } from "~/p
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
 
 import { Field } from "./Field";
+
+/** What the server's prompt for each kind asks, so an empty instructions box reads as optional. */
+const BUILT_IN_JOBS: Record<AgentRoleKind, string> = {
+  critic: msg(
+    "Turns your request into a checklist and marks each item met, partial or missing. Looks for changes you did not ask for, runs the tests to try to break the work, and checks the main agent's claims. Only findings with evidence block; style never does.",
+  ),
+  guard: msg(
+    "Rates production impact, security, verification, docs and alignment as low, medium, high or unknown, with evidence. Any high or unknown holds the change; any medium ships it with notes.",
+  ),
+  reviewer: msg(
+    "Reviews the changes for what its description says, and says if anything you asked for is missing. Only findings with evidence block; style never does.",
+  ),
+};
 
 const ROLE_COLORS = ["#7c6cf2", "#2f9e72", "#d9822b", "#d64545", "#2b8fd9", "#c04fbf", "#8a8f98"];
 
@@ -63,6 +77,7 @@ export function RoleEditorDialog({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const [draft, setDraft] = useState<AgentRole>(
     () =>
       role ?? {
@@ -112,19 +127,12 @@ export function RoleEditorDialog({
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogPopup className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>{isNew ? gt`New reviewer` : gt`Edit role`}</DialogTitle>
+          <DialogTitle>{isNew ? gt`New reviewer` : gt`Edit reviewer`}</DialogTitle>
           <DialogDescription>
-            {draft.kind === "implementer" ? (
-              <T>
-                The model the main agent hands independent parts of a plan to, when a thread plans
-                first.
-              </T>
-            ) : (
-              <T>
-                A reviewer checks a thread's changes in a thread of its own, after the main agent
-                finishes a turn. Pick it in a thread's setup.
-              </T>
-            )}
+            <T>
+              A reviewer checks a thread's changes in a thread of its own, after the main agent
+              finishes a turn. Pick it in a thread's setup.
+            </T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -219,27 +227,28 @@ export function RoleEditorDialog({
                 ) : null}
               </div>
             </Field>
+            <Field label={gt`What it always does`}>
+              <p className="text-sm text-muted-foreground">{m(BUILT_IN_JOBS[draft.kind])}</p>
+            </Field>
             <Field
-              label={gt`Instructions`}
+              label={gt`Extra instructions`}
               htmlFor="om-role-instructions"
-              hint={gt`Added to every prompt this role gets`}
+              hint={gt`Optional. Given to the reviewer before its built-in job, every time it reviews.`}
             >
               <Textarea
                 id="om-role-instructions"
-                className="max-h-72 min-h-32 overflow-y-auto"
+                className="max-h-72 min-h-24 overflow-y-auto"
                 value={draft.instructions}
                 placeholder={gt`Also check that new endpoints are rate limited…`}
                 onChange={(event) => setDraft({ ...draft, instructions: event.target.value })}
               />
             </Field>
-            {draft.kind === "implementer" ? null : (
-              <p className="text-xs text-muted-foreground">
-                <T>
-                  Reviewers are told not to edit files; agents are not technically stopped from
-                  editing. A reviewer on a different model family than the main agent catches more.
-                </T>
-              </p>
-            )}
+            <p className="text-xs text-muted-foreground">
+              <T>
+                Reviewers are told not to edit files; agents are not technically stopped from
+                editing. A reviewer on a different model family than the main agent catches more.
+              </T>
+            </p>
           </div>
         </DialogPanel>
         <DialogFooter>
@@ -251,7 +260,7 @@ export function RoleEditorDialog({
             disabled={saving || draft.name.trim() === ""}
             onClick={() => void save()}
           >
-            <T>Save role</T>
+            <T>Save</T>
           </Button>
         </DialogFooter>
       </DialogPopup>
