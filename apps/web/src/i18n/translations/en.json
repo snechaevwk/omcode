@@ -22172,7 +22172,7 @@
   "4783b69f855a4f11": "Plans first, with a \"done when\" list, and waits for your OK.",
   "1bb3a5703b1bf1ef": "Autonomous",
   "e6446be3f51e4e08": "Agents decide instead of asking, and log it in docs/decisions.",
-  "44b6b55b9b570a9b": "Commits, pushes and opens a PR when done. Off: ends with a summary.",
+  "4d6b2aa827505d30": "Commits, pushes and opens a PR, then handles its comments. Off: ends with a summary.",
   "ce84a1d63ec3f529": "Reviewers:",
   "06c44ab481321ed1": "Review each turn that changes files",
   "c2f955cab8b733fa": "Manage reviewers…",

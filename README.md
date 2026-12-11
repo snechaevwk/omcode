@@ -45,6 +45,8 @@ One main agent does the work. Per thread, you can add:
 - **Plan first**: a plan with a "done when" list, which you approve before any code.
 - **Autonomous**: agents decide instead of asking, and log decisions in `docs/decisions/<branch>.md`. They still stop before risky steps, such as force-pushing. Use the **Auto** or **Full access** mode.
 - **Pull request**: OM Code commits, pushes and opens a PR with the review results. Off: the agent ends with a summary.
+  - Then it watches the PR until it merges or closes. The agent fixes the comments it agrees with and replies to the rest.
+  - Commits, the PR and replies go out under your name, with no agent or model credits.
 
 ![Setting up a new thread: Critic, Guard and a pull request](./fork/screenshots/reviewers-setup.png)
 

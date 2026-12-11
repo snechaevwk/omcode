@@ -22574,7 +22574,7 @@
   "4783b69f855a4f11": "Planifie d’abord, avec une liste « terminé quand », et attend votre accord.",
   "1bb3a5703b1bf1ef": "Autonome",
   "e6446be3f51e4e08": "Les agents décident sans demander et le notent dans docs/decisions.",
-  "44b6b55b9b570a9b": "Commit, push et ouvre une PR à la fin. Désactivé : termine par un résumé.",
+  "4d6b2aa827505d30": "Commit, push, ouvre une PR puis traite ses commentaires. Désactivé : termine par un résumé.",
   "ce84a1d63ec3f529": "Relecteurs :",
   "06c44ab481321ed1": "Relire chaque tour qui modifie des fichiers",
   "c2f955cab8b733fa": "Gérer les relecteurs…",

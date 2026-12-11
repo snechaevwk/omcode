@@ -154,7 +154,7 @@ export function ThreadSetupBar({
         checked={setup.outcome === "pull_request"}
         disabled={disabled}
         label={gt`Pull request`}
-        hint={gt`Commits, pushes and opens a PR when done. Off: ends with a summary.`}
+        hint={gt`Commits, pushes and opens a PR, then handles its comments. Off: ends with a summary.`}
         onCheckedChange={(on) => onChange({ ...setup, outcome: on ? "pull_request" : "summary" })}
       />
       <ReviewersMenu

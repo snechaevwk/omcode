@@ -36,7 +36,6 @@ const VERDICT_LABELS: Record<NonNullable<ReviewEntry["verdict"]>, string> = {
 const truncate = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max)}…` : text;
 
-/** The `delegate_task` target that runs a role's model. */
 /** What the main agent is told about the thread's setup; a chip on a user message carries it. */
 export const leadInstructions = (input: {
   readonly setup: ThreadSetup;
@@ -77,7 +76,11 @@ export const leadInstructions = (input: {
     [
       "## Finishing",
       setup.outcome === "pull_request"
-        ? `Do not commit, push or open a pull request in this checkout: once the work is done${reviewers.length > 0 ? " and reviewed" : ""}, OM Code commits it, pushes the branch and opens the pull request, moving to a new feature branch first when the checkout is on the default branch. So a commit or branch you did not make here is OM Code publishing your work: expected, and yours to build on. If you change other repositories, commit, push and open their pull requests yourself from inside each checkout, and list the links.`
+        ? [
+            `Do not commit, push or open a pull request in this checkout: once the work is done${reviewers.length > 0 ? " and reviewed" : ""}, OM Code commits it, pushes the branch and opens the pull request, moving to a new feature branch first when the checkout is on the default branch. So a commit or branch you did not make here is OM Code publishing your work: expected, and yours to build on. If you change other repositories, commit, push and open their pull requests yourself from inside each checkout, and list the links.`,
+            `OM Code then watches the pull request and wakes you on new comments, reviews and failed checks. Judge each comment on its merits: fix what is right, and reply to the rest with your reason, using pull_request_respond. Do not commit or push the fixes; OM Code does that${reviewers.length > 0 ? " after the reviewers" : ""}. Leave the watch on: it ends when the pull request merges or closes.`,
+            "Commits, pull requests and comments go out under the user's name, so write them as the user. Never name an AI agent, harness or model, and add no attribution or Co-Authored-By lines.",
+          ].join("\n\n")
         : "Do not commit or push; the user reviews the changes.",
       `End your work with a summary for the user: what changed and why, the files changed, how you checked it, what is left open, and links (pull requests, branches, related threads${setup.autonomous ? ", the decision log" : ""}).`,
     ].join("\n\n"),

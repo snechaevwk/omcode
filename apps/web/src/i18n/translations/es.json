@@ -22457,7 +22457,7 @@
   "4783b69f855a4f11": "Planifica primero, con lista de «hecho cuando», y espera tu OK.",
   "1bb3a5703b1bf1ef": "Autónomo",
   "e6446be3f51e4e08": "Los agentes deciden sin preguntar y lo anotan en docs/decisions.",
-  "44b6b55b9b570a9b": "Hace commit, push y abre un PR al terminar. Desactivado: termina con un resumen.",
+  "4d6b2aa827505d30": "Hace commit, push, abre un PR y atiende sus comentarios. Desactivado: termina con un resumen.",
   "ce84a1d63ec3f529": "Revisores:",
   "06c44ab481321ed1": "Revisar cada turno que cambia archivos",
   "c2f955cab8b733fa": "Gestionar revisores…",

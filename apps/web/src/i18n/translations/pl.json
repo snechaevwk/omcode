@@ -24071,7 +24071,7 @@
   "4783b69f855a4f11": "Najpierw plan z listą „gotowe, gdy” i czeka na twoje OK.",
   "1bb3a5703b1bf1ef": "Autonomiczny",
   "e6446be3f51e4e08": "Agenci decydują bez pytania i zapisują to w docs/decisions.",
-  "44b6b55b9b570a9b": "Po zakończeniu commituje, pushuje i otwiera PR. Wyłączone: kończy podsumowaniem.",
+  "4d6b2aa827505d30": "Commituje, pushuje, otwiera PR i obsługuje jego komentarze. Wyłączone: kończy podsumowaniem.",
   "ce84a1d63ec3f529": "Recenzenci:",
   "06c44ab481321ed1": "Sprawdzaj każdą turę ze zmianą plików",
   "c2f955cab8b733fa": "Zarządzaj recenzentami…",

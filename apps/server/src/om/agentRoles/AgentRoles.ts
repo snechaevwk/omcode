@@ -52,6 +52,7 @@ import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
+import * as PullRequestWatchService from "../../pullRequest/PullRequestWatchService.ts";
 import { forkParked } from "../../serverActivation.ts";
 import { type CheckoutState, decisionLogPath, readCheckout, textHash } from "./checkout.ts";
 import {
@@ -173,6 +174,7 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const processes = yield* ProcessRunner.ProcessRunner;
   const git = yield* GitManager.GitManager;
+  const pullRequestWatch = yield* PullRequestWatchService.PullRequestWatchService;
   const environmentId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -877,6 +879,7 @@ const make = Effect.gen(function* () {
           projectId: ProjectId.make(record.state.projectId),
         },
         {
+          asUser: true,
           pullRequest: {
             draft: mode === "draft",
             notes: pullRequestNotes({
@@ -887,11 +890,33 @@ const make = Effect.gen(function* () {
         },
       )
       .pipe(
-        Effect.map((result) => ({ url: result.pr.url ?? null, problem: null })),
+        Effect.map((result) => ({
+          url: result.pr.url ?? null,
+          opened: result.pr.status === "created",
+          problem: null,
+        })),
         Effect.catch((error) =>
-          Effect.succeed({ url: null, problem: error.message as string | null }),
+          Effect.succeed({ url: null, opened: false, problem: error.message as string | null }),
         ),
       );
+    // Only a pull request this action opened is watched, so a watch the user stopped stays off.
+    if (published.opened && published.url !== null) {
+      yield* pullRequestWatch
+        .setWatching({
+          threadId: ThreadId.make(threadId),
+          target: { url: published.url },
+          watching: true,
+          until: "merged",
+        })
+        .pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("Could not watch the pull request", {
+              threadId,
+              error: error.message,
+            }),
+          ),
+        );
+    }
     const after = yield* checkoutOf(record);
     // The commit and push can succeed while the pull request does not, such as on a remote
     // with no forge; the user then has the branch to open one from.
@@ -1102,9 +1127,9 @@ const make = Effect.gen(function* () {
     if (record === undefined || run.userMessageId.startsWith(ID_PREFIX)) return;
     if (LIVE_RUN.has(run.status)) {
       yield* markDelivered(record, run.userMessageId);
-      // The user moved on, so a review of the earlier changes, or a held one, is stale.
+      // A new turn (the user's, or a pull request watch's) makes a running or held review stale.
       if (isCycleActive(record.cycle) || record.cycle?.phase === "held") {
-        yield* stopCycle(event.threadId, "Review stopped: you sent a new message.");
+        yield* stopCycle(event.threadId, "Review stopped: a new message arrived.");
       }
       return;
     }

@@ -22317,7 +22317,7 @@
   "4783b69f855a4f11": "Planerar först, med en ”klart när”-lista, och väntar på ditt OK.",
   "1bb3a5703b1bf1ef": "Autonom",
   "e6446be3f51e4e08": "Agenter bestämmer själva och loggar det i docs/decisions.",
-  "44b6b55b9b570a9b": "Committar, pushar och öppnar en PR när det är klart. Av: slutar med sammanfattning.",
+  "4d6b2aa827505d30": "Committar, pushar, öppnar en PR och hanterar dess kommentarer. Av: slutar med sammanfattning.",
   "ce84a1d63ec3f529": "Granskare:",
   "06c44ab481321ed1": "Granska varje omgång som ändrar filer",
   "c2f955cab8b733fa": "Hantera granskare…",

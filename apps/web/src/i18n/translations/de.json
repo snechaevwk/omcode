@@ -22532,7 +22532,7 @@
   "4783b69f855a4f11": "Plant zuerst, mit „Fertig, wenn“-Liste, und wartet auf dein OK.",
   "1bb3a5703b1bf1ef": "Autonom",
   "e6446be3f51e4e08": "Agenten entscheiden selbst und protokollieren es in docs/decisions.",
-  "44b6b55b9b570a9b": "Committet, pusht und öffnet am Ende einen PR. Aus: endet mit Zusammenfassung.",
+  "4d6b2aa827505d30": "Committet, pusht, öffnet einen PR und bearbeitet dessen Kommentare. Aus: endet mit Zusammenfassung.",
   "ce84a1d63ec3f529": "Reviewer:",
   "06c44ab481321ed1": "Jede Runde mit Dateiänderungen prüfen",
   "c2f955cab8b733fa": "Reviewer verwalten …",

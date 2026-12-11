@@ -80,6 +80,7 @@ import {
   renderHistory,
   selectHistory,
 } from "@t3tools/provider-core/server/handoffBudget";
+import type { TextGenerationPolicy } from "@t3tools/provider-core/server/textGenerationPolicy";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import {
   conventionalCommitsTextGenerationPolicy,
@@ -114,6 +115,8 @@ export interface GitRunStackedActionOptions {
   readonly beforeCheckout?: Effect.Effect<void, GitManagerServiceError>;
   /** OM Code: a pull request this action opens is a draft, with `notes` after its generated body. */
   readonly pullRequest?: { readonly draft?: boolean; readonly notes?: string };
+  /** OM Code: commit and pull request text reads as the user's own, crediting no agent or model. */
+  readonly asUser?: boolean;
 }
 
 export interface GitLocalStatusOptions {
@@ -139,6 +142,25 @@ interface SourceControlTextGenerationSettings {
   readonly modelSelection: ModelSelection;
   readonly projectId: ProjectId | null;
   readonly style: SourceControlWritingStyleSettings;
+  readonly asUser?: boolean;
+}
+
+// OM Code. It goes first: long repository instructions are cut at the end.
+const AS_USER_INSTRUCTION =
+  "This goes out under the user's name, so write it as theirs. Never name an AI agent, harness or model, and add no attribution or Co-Authored-By lines, even where the instructions below ask for them.";
+
+function writtenAsUser(
+  policy: TextGenerationPolicy,
+  settings: SourceControlTextGenerationSettings,
+): TextGenerationPolicy {
+  if (settings.asUser !== true) return policy;
+  const first = (rest: string | undefined) =>
+    rest?.trim() ? `${AS_USER_INSTRUCTION}\n\n${rest}` : AS_USER_INSTRUCTION;
+  return {
+    ...policy,
+    commitInstructions: first(policy.commitInstructions),
+    changeRequestInstructions: first(policy.changeRequestInstructions),
+  };
 }
 
 /** A push would run hooks nobody approved as they are now. Nothing was pushed. */
@@ -2777,7 +2799,10 @@ export const make = Effect.gen(function* () {
         };
       }
 
-      const policy = yield* resolveStylePolicy(input.cwd, input.settings);
+      const policy = writtenAsUser(
+        yield* resolveStylePolicy(input.cwd, input.settings),
+        input.settings,
+      );
 
       const generated = yield* textGeneration
         .generateCommitMessage({
@@ -3132,7 +3157,7 @@ export const make = Effect.gen(function* () {
           });
           const baseRangeRef = yield* resolveBaseRangeRef(cwd, baseRef);
           const rangeContext = yield* gitCore.readRangeContext(cwd, baseRangeRef);
-          const policy = yield* resolveStylePolicy(cwd, settings);
+          const policy = writtenAsUser(yield* resolveStylePolicy(cwd, settings), settings);
           const changeRequestTemplate =
             settings.style.followChangeRequestTemplates && provider.readChangeRequestTemplate
               ? Option.getOrUndefined(
@@ -3150,7 +3175,7 @@ export const make = Effect.gen(function* () {
             diffPatch: limitContext(rangeContext.diffPatch, 60_000),
             ...(changeRequestTemplate ? { changeRequestTemplate } : {}),
             ...(threadContext ? { threadContext } : {}),
-            producedBy,
+            producedBy: settings.asUser === true ? undefined : producedBy,
             ...(policy ? { policy } : {}),
             modelSelection: settings.modelSelection,
             projectId: settings.projectId,
@@ -4676,6 +4701,9 @@ export const make = Effect.gen(function* () {
                     style: settings.sourceControlWritingStyle,
                   })),
                 ),
+          ),
+          Effect.map((settings): SourceControlTextGenerationSettings =>
+            options?.asUser === true ? { ...settings, asUser: true } : settings,
           ),
           Effect.mapError(
             (cause) =>
