@@ -8,19 +8,26 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { changeAreas } from "./checkout.ts";
+import { changeAreas, type CheckoutState } from "./checkout.ts";
 import {
   afterRound,
   applyResponses,
+  changedCheckouts,
+  checkoutsFingerprint,
+  checkoutsToPublish,
   endCycle,
   entryId,
   publishMode,
+  pullRequestsWait,
+  queueCheckout,
+  type ReviewedCheckout,
+  settleCheckouts,
   setupReviewers,
   startCycle,
   type ThreadRecord,
 } from "./cycle.ts";
 import { BUILTIN_ROLES } from "./presets.ts";
-import { leadInstructions, pullRequestNotes } from "./prompts.ts";
+import { guardPrompt, leadInstructions, pullRequestNotes, reviewPrompt } from "./prompts.ts";
 
 const AT = "2026-12-10T12:00:00.000Z";
 const critic = BUILTIN_ROLES.find((role) => role.id === "critic")!;
@@ -52,6 +59,7 @@ const record = (setup: Partial<ThreadSetup> = {}): ThreadRecord => ({
   },
   cycle: null,
   reviewedFingerprint: null,
+  checkouts: [],
   seq: 0,
   turns: {},
 });
@@ -202,6 +210,110 @@ describe("agent role review cycles", () => {
   });
 });
 
+const state = (path: string, files: ReadonlyArray<string>, fingerprint = `${path}-f`) =>
+  ({
+    path,
+    branch: "fix-retry",
+    defaultBranch: "main",
+    head: "head",
+    base: "base-of-" + path,
+    files: files.map((file) => ({ path: file, added: 1, removed: 0, untracked: false })),
+    fingerprint,
+  }) satisfies CheckoutState;
+
+const reviewedCheckout = (
+  path: string,
+  files: ReadonlyArray<string>,
+  flags: { readonly own?: boolean; readonly queued?: boolean } = {},
+): ReviewedCheckout => ({
+  state: state(path, files),
+  projectId: "project-1",
+  own: flags.own ?? false,
+  queued: flags.queued ?? false,
+  published: null,
+});
+
+describe("checkouts a cycle covers", () => {
+  it("holds pull requests whenever a cycle runs: with reviewers, or when OM Code publishes", () => {
+    expect(pullRequestsWait(record({ reviewers: ["critic"] }), roles)).toEqual({ reviewers: true });
+    expect(pullRequestsWait(record({ reviewers: ["guard"], outcome: "summary" }), roles)).toEqual({
+      reviewers: true,
+    });
+    expect(pullRequestsWait(record(), roles)).toEqual({ reviewers: false });
+    expect(pullRequestsWait(record({ outcome: "summary" }), roles)).toBeNull();
+    // A reviewer that was deleted reviews nothing.
+    expect(pullRequestsWait(record({ reviewers: ["gone"], outcome: "summary" }), roles)).toBeNull();
+  });
+
+  it("queues each checkout once", () => {
+    const service = { path: "/w/service", projectId: "project-2" };
+    const once = queueCheckout(record(), service);
+    expect(queueCheckout(once, service).checkouts).toEqual([{ ...service, published: null }]);
+    expect(queueCheckout(once, { path: "/w/app", projectId: "project-1" }).checkouts).toHaveLength(
+      2,
+    );
+  });
+
+  it("leaves a published checkout out until it changes again", () => {
+    const queued = settleCheckouts(
+      [
+        { path: "/w/service", projectId: "project-2", published: null },
+        { path: "/w/app", projectId: "project-3", published: null },
+      ],
+      [{ path: "/w/service", fingerprint: "/w/service-f" }],
+    );
+    expect(queued.map((checkout) => checkout.published)).toEqual(["/w/service-f", null]);
+    const service = reviewedCheckout("/w/service", ["a.ts"], { queued: true });
+    expect(changedCheckouts([{ ...service, published: "/w/service-f" }])).toEqual([]);
+    expect(changedCheckouts([{ ...service, published: "/w/service-old" }])).toHaveLength(1);
+  });
+
+  it("starts a cycle on a change in any checkout, keeping a lone checkout's fingerprint", () => {
+    const own = reviewedCheckout("/w/hub", [], { own: true });
+    const service = reviewedCheckout("/w/service", ["src/retry.ts"], { queued: true });
+    const app = reviewedCheckout("/w/app", ["src/app.ts"]);
+    expect(changedCheckouts([own, service, app])).toEqual([service, app]);
+    expect(checkoutsFingerprint([service])).toBe("/w/service-f");
+    const both = checkoutsFingerprint([service, app]);
+    expect(both).not.toBe(checkoutsFingerprint([service]));
+    const appMoved = { ...app, state: { ...app.state, fingerprint: "/w/app-g" } };
+    expect(checkoutsFingerprint([service, appMoved])).not.toBe(both);
+  });
+
+  it("publishes every changed checkout, or with a summary only those asked for", () => {
+    const own = reviewedCheckout("/w/app", ["a.ts"], { own: true });
+    const service = reviewedCheckout("/w/service", ["b.ts"], { queued: true });
+    const sibling = reviewedCheckout("/w/sibling", ["c.ts"]);
+    const changed = [own, service, sibling];
+    expect(checkoutsToPublish(record(), changed)).toEqual(changed);
+    expect(checkoutsToPublish(record({ outcome: "summary" }), changed)).toEqual([service]);
+  });
+
+  it("shows reviewers and the guard every changed checkout", () => {
+    const context = {
+      checkouts: [state("/w/hub", ["docs/a.md"]), state("/w/service", ["src/auth/token.ts"])],
+      request: ["Fix the retry"],
+      claims: "Done.",
+      decisionLog: null,
+    };
+    const review = reviewPrompt(critic, context);
+    expect(review).toContain("They span 2 checkouts; review each.");
+    expect(review).toContain("In `/w/hub` on branch `fix-retry`: `git diff base-of-/w/hub`");
+    expect(review).toContain("In `/w/service` on branch `fix-retry`");
+    expect(review).toContain("- src/auth/token.ts (+1 −0)");
+    const assessment = guardPrompt(guard, { ...context, reviews: [] });
+    expect(assessment).toContain("the changes in `/w/hub` and `/w/service`");
+    expect(assessment).toContain("- `service`: Branch `fix-retry`");
+    expect(assessment).toContain("- Auth, permissions and secrets: service/src/auth/token.ts");
+
+    const single = reviewPrompt(critic, { ...context, checkouts: [context.checkouts[1]!] });
+    expect(single).not.toContain("checkouts; review each");
+    expect(
+      guardPrompt(guard, { ...context, checkouts: [context.checkouts[1]!], reviews: [] }),
+    ).toContain("- Auth, permissions and secrets: src/auth/token.ts");
+  });
+});
+
 describe("guard verdict", () => {
   it("holds on any high or unknown risk, or an area left unrated", () => {
     const allLow = ratings({
@@ -235,8 +347,14 @@ describe("agent role prompts", () => {
     expect(text).toContain("docs/decisions/<branch>.md");
     expect(text).toContain("Do not commit, push or open a pull request");
     expect(text).toContain(
-      "pull_request_create, passing the checkout's absolute path as `checkout`",
+      "If you change other repositories, do not commit or push there either: ask for each one's pull request with pull_request_create, passing the checkout's absolute path as `checkout`, and OM Code opens it with this one.",
     );
+    expect(
+      leadInstructions({
+        setup: { plan: false, reviewers: ["critic"], autonomous: false, outcome: "pull_request" },
+        reviewers: [critic],
+      }),
+    ).toContain("OM Code opens it with this one, after the review.");
     expect(text).toContain("wakes you on new comments");
     expect(text).toContain("no attribution or Co-Authored-By lines");
     const summary = leadInstructions({

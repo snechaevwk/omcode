@@ -77,7 +77,7 @@ export const leadInstructions = (input: {
       "## Finishing",
       setup.outcome === "pull_request"
         ? [
-            `Do not commit, push or open a pull request in this checkout: once the work is done${reviewers.length > 0 ? " and reviewed" : ""}, OM Code commits it, pushes the branch and opens the pull request, moving to a new feature branch first when the checkout is on the default branch. So a commit or branch you did not make here is OM Code publishing your work: expected, and yours to build on. If you change other repositories, commit to a new branch in each checkout, then open its pull request with pull_request_create, passing the checkout's absolute path as \`checkout\`; it pushes the branch. List the links.`,
+            `Do not commit, push or open a pull request in this checkout: once the work is done${reviewers.length > 0 ? " and reviewed" : ""}, OM Code commits it, pushes the branch and opens the pull request, moving to a new feature branch first when the checkout is on the default branch. So a commit or branch you did not make here is OM Code publishing your work: expected, and yours to build on. If you change other repositories, do not commit or push there either: ask for each one's pull request with pull_request_create, passing the checkout's absolute path as \`checkout\`, and OM Code opens it with this one${reviewers.length > 0 ? ", after the review" : ""}.`,
             `OM Code then watches the pull request and wakes you on new comments, reviews and failed checks. Judge each comment on its merits: fix what is right, and reply to the rest with your reason, using pull_request_respond. Do not commit or push the fixes; OM Code does that${reviewers.length > 0 ? " after the reviewers" : ""}. Leave the watch on: it ends when the pull request merges or closes.`,
             "Commits, pull requests and comments go out under the user's name, so write them as the user. Never name an AI agent, harness or model, and add no attribution or Co-Authored-By lines.",
           ].join("\n\n")
@@ -90,7 +90,8 @@ export const leadInstructions = (input: {
 
 /** What reviewers need to know about the work. */
 export interface ReviewContext {
-  readonly checkout: CheckoutState;
+  /** The changed checkouts, the thread's own first; just its own when none changed. */
+  readonly checkouts: ReadonlyArray<CheckoutState>;
   /** The user's own messages in the main thread, oldest first. */
   readonly request: ReadonlyArray<string>;
   /** The main agent's last reply. */
@@ -118,12 +119,18 @@ const requestSection = (request: ReadonlyArray<string>): string =>
       : request.map((text) => truncate(text.trim(), 6000)).join("\n\n---\n\n")
   }`;
 
+const whereChanged = (checkout: CheckoutState): string =>
+  `In \`${checkout.path}\`${checkout.branch ? ` on branch \`${checkout.branch}\`` : ""}: \`git diff ${checkout.base}\` shows them, plus the untracked files.`;
+
 const changesSection = (context: ReviewContext): string => {
-  const { checkout } = context;
-  const lines = [
-    `## The changes\nIn \`${checkout.path}\`${checkout.branch ? ` on branch \`${checkout.branch}\`` : ""}: \`git diff ${checkout.base}\` shows them, plus the untracked files.`,
-    fileList(checkout),
-  ];
+  const { checkouts } = context;
+  const lines =
+    checkouts.length === 1
+      ? [`## The changes\n${whereChanged(checkouts[0]!)}`, fileList(checkouts[0]!)]
+      : [
+          `## The changes\nThey span ${checkouts.length} checkouts; review each.`,
+          ...checkouts.flatMap((checkout) => [whereChanged(checkout), fileList(checkout)]),
+        ];
   if (context.decisionLog !== null) {
     lines.push(
       `The main agent logs its decisions in \`${context.decisionLog}\`: read it to see what was decided and why.`,
@@ -251,20 +258,38 @@ const reviewLines = (reviews: ReadonlyArray<ReviewEntry>): string => {
     .join("\n");
 };
 
-export const guardPrompt = (role: AgentRole, context: GuardContext): string => {
-  const { checkout } = context;
-  const areas = changeAreas(checkout.files);
+const checkoutName = (checkout: CheckoutState): string =>
+  checkout.path.split(/[\\/]/).findLast((segment) => segment !== "") ?? checkout.path;
+
+const checkoutFacts = (checkout: CheckoutState, named: boolean): string => {
   const added = checkout.files.reduce((sum, file) => sum + (file.added ?? 0), 0);
   const removed = checkout.files.reduce((sum, file) => sum + (file.removed ?? 0), 0);
   const untracked = checkout.files.filter((file) => file.untracked).length;
+  return `- ${named ? `\`${checkoutName(checkout)}\`: ` : ""}${checkout.branch ? `Branch \`${checkout.branch}\`, ` : ""}base \`${checkout.base.slice(0, 12)}\`: ${checkout.files.length} files changed (+${added} −${removed})${untracked > 0 ? `, ${untracked} of them new and untracked` : ""}.`;
+};
+
+export const guardPrompt = (role: AgentRole, context: GuardContext): string => {
+  const { checkouts } = context;
+  const several = checkouts.length > 1;
+  // With several checkouts, each file is named with its checkout's folder.
+  const areas = changeAreas(
+    checkouts.flatMap((checkout) =>
+      several
+        ? checkout.files.map((file) => ({
+            ...file,
+            path: `${checkoutName(checkout)}/${file.path}`,
+          }))
+        : checkout.files,
+    ),
+  );
   const prior = context.reviews.filter((entry) => entry.roleKind !== "guard");
   return [
     ...preamble(role),
-    `You are the **${role.name}** for a thread in OM Code: you decide whether the change in \`${checkout.path}\` can go to production. You do not change files or ask for fixes. You rate the risk, with evidence.`,
+    `You are the **${role.name}** for a thread in OM Code: you decide whether the ${several ? "changes" : "change"} in ${checkouts.map((checkout) => `\`${checkout.path}\``).join(" and ")} can go to production. You do not change files or ask for fixes. You rate the risk, with evidence.`,
     requestSection(context.request),
     [
       "## Facts",
-      `- ${checkout.branch ? `Branch \`${checkout.branch}\`, ` : ""}base \`${checkout.base.slice(0, 12)}\`: ${checkout.files.length} files changed (+${added} −${removed})${untracked > 0 ? `, ${untracked} of them new and untracked` : ""}.`,
+      ...checkouts.map((checkout) => checkoutFacts(checkout, several)),
       areaLine("Contracts and public interfaces", areas.interfaces),
       areaLine("Migrations", areas.migrations),
       areaLine("Auth, permissions and secrets", areas.security),

@@ -1434,6 +1434,11 @@ export const CloudSpeechCredentials = Schema.Struct({
   openrouter: CloudSpeechCredential,
 });
 
+export const PULL_REQUEST_CHECKOUT_FOLDERS_MAX = 32;
+export const PullRequestCheckoutFolders = Schema.Array(TrimmedNonEmptyString).check(
+  Schema.isMaxLength(PULL_REQUEST_CHECKOUT_FOLDERS_MAX),
+);
+
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1450,6 +1455,10 @@ export const ServerSettings = Schema.Struct({
   fastWorktreeCheckout: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Server-maintained history keeps old worktrees eligible for cleanup and review diffs. */
   previousWorktreesDirectories: Schema.Array(TrimmedString).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  /** Folders whose Git checkouts agents may open pull requests from, besides project folders. */
+  pullRequestCheckoutFolders: PullRequestCheckoutFolders.pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   responseStreamingMode: ResponseStreamingMode.pipe(
@@ -1944,6 +1953,7 @@ export const ServerSettingsPatch = Schema.Struct({
     }),
   ),
   worktreesDirectory: Schema.optionalKey(TrimmedString),
+  pullRequestCheckoutFolders: Schema.optionalKey(PullRequestCheckoutFolders),
   fastWorktreeCheckout: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
   agentFeedback: Schema.optionalKey(Schema.Struct({ mode: AgentFeedbackMode })),

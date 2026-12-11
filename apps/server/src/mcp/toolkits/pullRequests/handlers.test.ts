@@ -22,11 +22,14 @@ import {
   SourceControlProviderKind,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Base64Url from "effect/encoding/Base64Url";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import { McpSchema, type Tool } from "effect/ai";
@@ -34,6 +37,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 
 import * as GitManager from "../../../git/GitManager.ts";
+import * as AgentRoles from "../../../om/agentRoles/AgentRoles.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import {
   type PullRequestTestThread,
@@ -192,7 +196,12 @@ interface HarnessOptions {
   readonly git?: Partial<GitManager.GitManager["Service"]>;
   readonly taskFolder?: TaskFolder;
   readonly managedPolicy?: Parameters<typeof ServerSettings.layerTest>[1];
+  readonly checkoutFolders?: ReadonlyArray<string>;
+  /** What AgentRoles answers for the thread; null opens pull requests right away. */
+  readonly pullRequestsWait?: { readonly reviewers: boolean } | null;
 }
+
+type QueuedCheckout = Parameters<AgentRoles.AgentRoles["Service"]["queueCheckout"]>[0];
 
 const NO_GUIDE: PullRequestReviewGuideResult = { guide: null, run: null, currentHeadSha: "head-1" };
 
@@ -201,6 +210,7 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
 ) {
   const commands = yield* Ref.make<ReadonlyArray<OrchestrationCommand>>([]);
   const guideRequests = yield* Ref.make<ReadonlyArray<PullRequestRef>>([]);
+  const queued = yield* Ref.make<ReadonlyArray<QueuedCheckout>>([]);
   const thread = options.thread === undefined ? makeThread([]) : options.thread;
   const project = options.project === undefined ? makeProject() : options.project;
   const dispatch: Orchestrator.OrchestratorV2Shape["dispatch"] = (command) =>
@@ -257,9 +267,17 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
     Layer.mock(TaskFolders.TaskFolders)({
       find: () => Effect.succeed(options.taskFolder ?? null),
     }),
+    Layer.mock(AgentRoles.AgentRoles)({
+      pullRequestsWait: () => Effect.succeed(options.pullRequestsWait ?? null),
+      queueCheckout: (input) => Ref.update(queued, (recorded) => [...recorded, input]),
+    }),
     Layer.succeed(SecureRandom.SecureRandom, testCrypto),
-    ServerSettings.layerTest({}, options.managedPolicy),
+    ServerSettings.layerTest(
+      { pullRequestCheckoutFolders: options.checkoutFolders ?? [] },
+      options.managedPolicy,
+    ),
     McpToolAccessTestkit.liveThreadsLayer,
+    NodeServices.layer,
   );
   const toolkit = yield* PullRequestsToolkit.pipe(
     Effect.provide(
@@ -282,7 +300,7 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
       Effect.provideService(McpInvocationContext.McpInvocationContext, invocation(capabilities)),
       Effect.provide(layerDependencies),
     );
-  return { commands, guideRequests, call };
+  return { commands, guideRequests, queued, call };
 });
 
 describe("pull request toolkit handlers", () => {
@@ -1686,6 +1704,116 @@ describe("source control tools", () => {
           expect(error.message).toContain("t3_project_create");
         }
         expect(yield* Ref.get(harness.commands)).toEqual([]);
+      }),
+    );
+
+    it.effect("opens it from a checkout inside a folder listed in Settings", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-checkout-folders-" });
+        const outside = yield* fs.makeTempDirectoryScoped({ prefix: "t3-checkout-outside-" });
+        const clone = path.join(root, "task", "service--1-fix");
+        yield* fs.makeDirectory(path.join(clone, ".git"), { recursive: true });
+        yield* fs.makeDirectory(path.join(clone, "src"));
+        // A linked worktree's `.git` is a file.
+        const worktree = path.join(root, "task", "app--2-fix");
+        yield* fs.makeDirectory(worktree, { recursive: true });
+        yield* fs.writeFileString(path.join(worktree, ".git"), "gitdir: /elsewhere\n");
+        yield* fs.makeDirectory(path.join(outside, "repo", ".git"), { recursive: true });
+        yield* fs.symlink(path.join(outside, "repo"), path.join(root, "linked"));
+
+        const { opened, git } = recording();
+        const harness = yield* makeHarness({
+          thread: worktreeThread,
+          checkoutFolders: [root],
+          git,
+        });
+        yield* harness.call("pull_request_create", args(clone));
+        yield* harness.call("pull_request_create", args(worktree));
+        expect(opened).toEqual([
+          { cwd: clone, projectId: PROJECT_ID },
+          { cwd: worktree, projectId: PROJECT_ID },
+        ]);
+        // Not the folder itself, a folder that is no checkout's root, or a link out of it.
+        for (const checkout of [
+          root,
+          path.join(root, "task"),
+          path.join(clone, "src"),
+          path.join(root, "linked"),
+        ]) {
+          const error = yield* harness
+            .call("pull_request_create", args(checkout))
+            .pipe(Effect.flip);
+          expect(error).toMatchObject({ _tag: "PullRequestCheckoutUnknownError", checkout });
+        }
+        expect(opened).toHaveLength(2);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    );
+  });
+
+  describe("pull_request_create in a thread whose pull requests wait for its review", () => {
+    const worktreeThread = { ...makeThread([]), worktreePath: "/workspace/worktree" };
+    const noPush: Partial<GitManager.GitManager["Service"]> = {
+      createPullRequest: () => Effect.die("pushed before the review"),
+    };
+    const args = (checkout?: string) => ({
+      title: "Fix retry",
+      body: "Fixes it.",
+      ...(checkout === undefined ? {} : { checkout }),
+    });
+
+    it.effect("pushes nothing and has the review cover the checkout", () =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({
+          thread: worktreeThread,
+          projects: [makeProject(), makeServiceProject()],
+          git: noPush,
+          pullRequestsWait: { reviewers: true },
+        });
+        const result = yield* harness.call("pull_request_create", args("/workspace/service/"));
+        expect(result).toMatchObject({ queued: true, checkout: "/workspace/service" });
+        expect(result).toHaveProperty("note", expect.stringContaining("reviewers check"));
+        yield* harness.call("pull_request_create", args());
+        expect(yield* Ref.get(harness.queued)).toEqual([
+          { threadId: THREAD_ID, path: "/workspace/service", projectId: "project-service" },
+          { threadId: THREAD_ID, path: "/workspace/worktree", projectId: PROJECT_ID },
+        ]);
+        expect(yield* Ref.get(harness.commands)).toEqual([]);
+      }),
+    );
+
+    it.effect("queues the worktree that has `head` checked out", () =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({
+          thread: worktreeThread,
+          git: {
+            ...noPush,
+            worktreeOfBranch: (_cwd, branch) => Effect.succeed(`/workspace/worktrees/${branch}`),
+          },
+          pullRequestsWait: { reviewers: false },
+        });
+        const result = yield* harness.call("pull_request_create", { ...args(), head: "feature" });
+        expect(result).toMatchObject({ queued: true, checkout: "/workspace/worktrees/feature" });
+        expect(result).toHaveProperty("note", expect.stringContaining("Once your turn ends"));
+        expect(yield* Ref.get(harness.queued)).toEqual([
+          { threadId: THREAD_ID, path: "/workspace/worktrees/feature", projectId: PROJECT_ID },
+        ]);
+      }),
+    );
+
+    it.effect("still refuses a checkout T3 Code does not know", () =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({
+          thread: worktreeThread,
+          git: noPush,
+          pullRequestsWait: { reviewers: true },
+        });
+        const error = yield* harness
+          .call("pull_request_create", args("/home/user/elsewhere"))
+          .pipe(Effect.flip);
+        expect(error).toMatchObject({ _tag: "PullRequestCheckoutUnknownError" });
+        expect(yield* Ref.get(harness.queued)).toEqual([]);
       }),
     );
   });

@@ -1397,6 +1397,16 @@ export const SETTINGS_SEARCH_ITEMS = [
     scope: "project-defaults",
   },
   {
+    id: "pull-request-checkout-folders",
+    title: msg("Pull request checkouts"),
+    to: "/settings/source-control",
+    scope: "environment-defaults",
+    searchTerms: [
+      msg("pull request checkout folders agents workspaces wrg repositories outside projects"),
+    ],
+    environmentOnly: true,
+  },
+  {
     id: "project-actions",
     title: msg("Actions"),
     to: "/settings/projects",

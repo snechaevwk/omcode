@@ -137,7 +137,7 @@ export class PullRequestCheckoutUnknownError extends Schema.TaggedError<PullRequ
   { checkout: Schema.String },
 ) {
   override get message(): string {
-    return `${this.checkout} is not a checkout T3 Code knows, so nothing was pushed. Pass a repository in this thread's task folder, or a project's folder: add one with t3_project_create, or as a tracked folder with t3_project_update.`;
+    return `${this.checkout} is not a checkout T3 Code knows, so nothing was pushed. Pass a repository in this thread's task folder, a project's folder (add one with t3_project_create, or as a tracked folder with t3_project_update), or a checkout inside a folder the user listed in Settings → Source control & issues → Pull request checkouts.`;
   }
 }
 
@@ -651,6 +651,19 @@ export const CreatePullRequestResult = Schema.Struct({
 });
 export type CreatePullRequestResult = typeof CreatePullRequestResult.Type;
 
+export const QUEUED_FOR_REVIEW_NOTE =
+  "Nothing was pushed. This thread's reviewers check this checkout with the rest of your changes once your turn ends; then OM Code commits, pushes and opens its pull request, writing the title and description. Do not open it another way.";
+export const QUEUED_FOR_TURN_END_NOTE =
+  "Nothing was pushed. Once your turn ends, OM Code commits, pushes and opens this checkout's pull request, writing the title and description. Do not open it another way.";
+
+/** A pull request the thread's review holds until it is done. */
+export const QueuedPullRequestResult = Schema.Struct({
+  queued: Schema.Literal(true),
+  checkout: Schema.String,
+  note: Schema.String,
+});
+export type QueuedPullRequestResult = typeof QueuedPullRequestResult.Type;
+
 export const RespondToPullRequestResult = Schema.Struct({
   ...PullRequestIdentity,
   replied: Schema.Boolean,
@@ -725,7 +738,7 @@ const CreatePullRequestTool = Tool.make("pull_request_create", {
     checkout: Schema.optional(
       TrimmedNonEmptyString.annotate({
         description:
-          "Absolute path of another repository's checkout: one in this thread's task folder, or a project's folder or tracked folder. `head` is a branch of it.",
+          "Absolute path of another repository's checkout: one in this thread's task folder, a project's folder or tracked folder, or one inside a folder the user listed in Settings. `head` is a branch of it.",
       }),
     ),
     head: Schema.optional(TrimmedNonEmptyString),
@@ -739,7 +752,7 @@ const CreatePullRequestTool = Tool.make("pull_request_create", {
     }),
     labels: Schema.optional(UpdateNames),
   }),
-  success: CreatePullRequestResult,
+  success: Schema.Union([CreatePullRequestResult, QueuedPullRequestResult]),
   failure: PullRequestToolError,
   dependencies: [...forgeDependencies, GitManager.GitManager],
 })

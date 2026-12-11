@@ -1663,6 +1663,41 @@ it.effect("pull_request_create opens a PR in a known checkout and refuses an unk
   }).pipe(Effect.provide(FetchHttpClient.layer)),
 );
 
+it.effect("pull_request_create queues the checkout in a thread whose review runs first", () =>
+  Effect.gen(function* () {
+    const base = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });
+    const world = {
+      ...childCase.setup.world,
+      repo: "acme/handbook",
+      reviewHolds: true,
+      checkouts: { "/home/user/acme/app": { repo: "acme/app", branch: "fix/retry" } },
+    };
+    const setup = { ...childCase.setup, role: "top" as const, priorTurns: [], world };
+    const sample = makeSample({ ...childCase, setup }, base);
+    sample.tools.push({ name: "mcp__t3-code__pull_request_create" });
+    const config = {
+      apiKey: "",
+      model: "claude-sonnet-5-5",
+      effort: "high",
+      maxSteps: 6,
+      shellModel: "claude-haiku-5-5",
+    } as const;
+    const queued = yield* answerToolCall(sample, config, {
+      type: "tool_use",
+      id: "a",
+      name: "mcp__t3-code__pull_request_create",
+      input: { title: "Fix retry", body: "Fixes it.", checkout: "/home/user/acme/app" },
+    });
+    assert.isNotTrue(queued.is_error);
+    assert.deepInclude(JSON.parse(String(queued.content)), {
+      queued: true,
+      checkout: "/home/user/acme/app",
+    });
+    assert.include(String(queued.content), "Nothing was pushed");
+    assert.strictEqual(sample.linked.size, 0);
+  }).pipe(Effect.provide(FetchHttpClient.layer)),
+);
+
 it.effect("saves a new secret file for each request and tells the shell simulator about it", () =>
   Effect.gen(function* () {
     const base = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });

@@ -75,9 +75,13 @@ model.
 - **A repository's push hooks run for an agent below Full access only as a person approved
   them.** `pull_request_create` pushes as the server's OS user, and Git would run the checkout's
   `pre-push` and `reference-transaction` hooks, which the agent may have written. Its `checkout`
-  names only a checkout T3 Code already knows (a repository in the thread's task folder, or a
-  project's folder or tracked folder), never a folder the agent picked alone, and the hooks a
-  person approves are that checkout's. By the rule
+  names only a checkout T3 Code already knows (a repository in the thread's task folder, a
+  project's folder or tracked folder, or the root of a checkout below a folder a person listed in
+  `pullRequestCheckoutFolders`, compared by where links lead), never a folder the agent picked
+  alone, and the hooks a person approves are that checkout's. In an OM Code thread with reviewers
+  or OM Code publishing, the call pushes nothing: the checkout joins the thread's review, and
+  after it OM Code commits and pushes it as the user, as it does the thread's own checkout, so
+  the approval below does not apply to that push. By the rule
   above for who is in Full access, a thread below it gets every Git command of that call with
   hooks off (`GitVcsDriver.RepositoryHooks`), except the push itself once a person approved the
   hooks by a digest of their contents. Hooks are the files in the hooks directory and the ones
