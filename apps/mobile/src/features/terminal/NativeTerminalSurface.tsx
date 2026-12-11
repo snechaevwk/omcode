@@ -204,10 +204,12 @@ const FallbackTerminalSurface = memo(function FallbackTerminalSurface({
   );
 });
 
+const NativeTerminalSurfaceView = resolveNativeTerminalSurfaceView();
+
 export const TerminalSurface = memo(function TerminalSurface(props: TerminalSurfaceProps) {
   // The text fallback draws escape sequences literally, so it gets displayed text, not the replay.
   const buffer = useTerminalSurfaceBuffer(
-    resolveNativeTerminalSurfaceView() || props.output === null
+    NativeTerminalSurfaceView || props.output === null
       ? props
       : { terminalKey: props.terminalKey, buffer: terminalOutputText(props.output) },
   );
@@ -223,7 +225,6 @@ const ReadyTerminalSurface = memo(function ReadyTerminalSurface({
   const { themeAppearance, themeId, monoFontFamily } = useAppearancePreferences();
   const theme = props.theme ?? getMobileTerminalTheme(themeId, themeAppearance);
   const { onInput, onResize } = props;
-  const NativeTerminalSurfaceView = resolveNativeTerminalSurfaceView();
   const gridCols = grid?.cols;
   const gridRows = grid?.rows;
   const sharedGrid = useMemo(

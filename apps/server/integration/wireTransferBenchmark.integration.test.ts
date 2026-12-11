@@ -137,6 +137,7 @@ import * as PullRequestSyncReactor from "../src/orchestration-v2/PullRequestSync
 import * as ThreadIssueService from "../src/orchestration-v2/ThreadIssueService.ts";
 import * as ThreadLaunchService from "../src/orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../src/orchestration-v2/ThreadManagementService.ts";
+import * as AgentRoles from "../src/om/agentRoles/AgentRoles.ts";
 import * as ThreadSearch from "../src/orchestration-v2/ThreadSearch.ts";
 import * as ThreadViewers from "../src/orchestration-v2/ThreadViewers.ts";
 import * as PeerClientPairing from "../src/peer/PeerClientPairing.ts";
@@ -1428,6 +1429,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       );
 
       const layerAllServices = Layer.mergeAll(
+        Layer.mock(AgentRoles.AgentRoles)({}),
         layerUnusedServices,
         layerThreadManagement,
         layerGitWorkflow,

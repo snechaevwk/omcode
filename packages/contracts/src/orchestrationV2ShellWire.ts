@@ -124,6 +124,8 @@ export const THREAD_SHELL_WIRE_POLICY = {
   titleRegeneration: "null",
   lastTitleRegeneration: "null",
   deletedAt: "null",
+  usage: "keep",
+  scheduledTaskId: "keep",
 } as const satisfies ShellWirePolicy<ThreadShellEncoded, ThreadShellDerivedKey>;
 
 export const PROJECT_SHELL_WIRE_POLICY = {

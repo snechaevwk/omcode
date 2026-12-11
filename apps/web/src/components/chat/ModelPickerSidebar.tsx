@@ -6,6 +6,7 @@ import { PlusIcon, StarIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
+import { observeResize } from "~/lib/observeResize";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   isProviderInstancePickerReady,
@@ -161,20 +162,23 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
     if (!content) {
       return;
     }
-    const selectedItem = Array.from(
-      content.querySelectorAll<HTMLElement>("[data-model-picker-provider]"),
-    ).find((item) => item.dataset.modelPickerProvider === props.selectedInstanceId);
-    if (!selectedItem) {
-      setSelectedIndicatorTop(null);
-      return;
-    }
-    setSelectedIndicatorTop(selectedItem.offsetTop + selectedItem.offsetHeight / 2 - 10);
-  }, [
-    // Adding, removing or reordering providers moves the selected item, so the indicator re-measures.
-    props.instanceEntries,
-    props.selectedInstanceId,
-    showFavorites,
-  ]);
+    const measure = () => {
+      const selectedItem = Array.from(
+        content.querySelectorAll<HTMLElement>("[data-model-picker-provider]"),
+      ).find((item) => item.dataset.modelPickerProvider === props.selectedInstanceId);
+      setSelectedIndicatorTop(
+        selectedItem ? selectedItem.offsetTop + selectedItem.offsetHeight / 2 - 10 : null,
+      );
+    };
+    measure();
+    const stopObservingSizes = observeResize(content, measure);
+    const children = new MutationObserver(measure);
+    children.observe(content, { childList: true, subtree: true });
+    return () => {
+      stopObservingSizes();
+      children.disconnect();
+    };
+  }, [props.selectedInstanceId]);
 
   return (
     <Toolbar.Root

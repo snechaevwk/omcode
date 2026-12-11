@@ -178,6 +178,7 @@ export const ThreadActivityAnnouncer = memo(function ThreadActivityAnnouncer({
     clear,
     announceDetail,
     clearDetail,
+    windowsHost,
   ]);
 
   // No role="status": Orca 50 maps it to a status bar in Chromium and drops its updates.

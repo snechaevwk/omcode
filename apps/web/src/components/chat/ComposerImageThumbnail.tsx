@@ -35,7 +35,16 @@ export const ComposerImageThumbnail = memo(function ComposerImageThumbnail({
     const cached = readComposerImageThumbnail(file);
     if (file.size <= MAX_COMPRESSIBLE_SOURCE_BYTES && !isHeicImageFile(file) && !cached) {
       localUrl = URL.createObjectURL(file);
-      setPreview({ file, src: localUrl });
+      const image = new Image();
+      image.src = localUrl;
+      void image.decode().then(
+        () => {
+          if (!disposed && readComposerImageThumbnail(file) === undefined) {
+            setPreview({ file, src: image.src });
+          }
+        },
+        () => {},
+      );
     }
     if (cached === undefined) {
       void createComposerImageThumbnail(file).then(async (thumbnail) => {

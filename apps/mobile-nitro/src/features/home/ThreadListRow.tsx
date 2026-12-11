@@ -781,6 +781,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
         branch: thread.branch,
         isWorktree: Boolean(thread.worktreePath?.trim()),
         issues: thread.issues,
+        usage: thread.usage,
         issueAction: live?.onOpenIssues,
         pr:
           pr === null

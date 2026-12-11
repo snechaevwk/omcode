@@ -306,6 +306,9 @@ describe("sidebar render isolation", () => {
 
   it("virtualizes a large projects menu, isolates thread rows, and defers offscreen and flyby favicons", async () => {
     using stack = new DisposableStack();
+    const grouping = useSidebarGroupingStore.getState();
+    stack.defer(() => useSidebarGroupingStore.setState(grouping));
+    useSidebarGroupingStore.getState().setGroupByProject(false);
     const style = document.createElement("style");
     style.textContent = appCss;
     document.head.append(style);
@@ -1279,6 +1282,9 @@ describe("sidebar thread group collapse", () => {
   // regression: #51884 toggling a group in Snoozed collapsed the same group in Active above it
   it("expands a group in Snoozed without collapsing it in Active", async () => {
     using stack = new DisposableStack();
+    const grouping = useSidebarGroupingStore.getState();
+    stack.defer(() => useSidebarGroupingStore.setState(grouping));
+    useSidebarGroupingStore.getState().setGroupByProject(false);
     for (const key of ["t3code:sidebar:collapsed-groups", "t3code:sidebar:snoozed-expanded"]) {
       const previous = window.localStorage.getItem(key);
       stack.defer(() =>

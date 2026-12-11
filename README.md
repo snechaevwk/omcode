@@ -70,6 +70,8 @@ Install and authenticate at least one provider first:
 - OpenCode: [OpenCode](https://opencode.ai), then `opencode auth login`
 - Antigravity: enable it in Settings, then use **Install Antigravity** and **Sign in with Google**
 - Kiro: [Kiro CLI](https://kiro.dev/docs/cli/), then `kiro-cli login` ([setup guide](./docs/user/providers-kiro.md))
+- Pi: enable **Settings → Providers → Pi**, then follow the [setup guide](./docs/user/providers-pi.md)
+- Muse Code: enable it in **Settings → Providers** and follow the [setup guide](./docs/user/providers-muse.md)
 - fx: [fx](https://fx.sh), then `fx login` ([setup guide](./docs/user/providers-fx.md))
 
 The repo uses [Vite+](https://viteplus.dev/guide/), so install the global `vp` command (`curl -fsSL https://vite.plus | bash`), then:

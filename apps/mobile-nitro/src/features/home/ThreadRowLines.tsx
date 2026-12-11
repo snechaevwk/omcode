@@ -1,11 +1,12 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { formatThreadUsageInline } from "@t3tools/client-runtime/om-thread-usage";
 import type { ThreadRowProviderInstance } from "@t3tools/client-runtime/state/thread-provider-instance";
 import {
   resolveSidebarRowLines,
   type SidebarRowLayout,
   type SidebarRowToken,
 } from "@t3tools/client-runtime/thread-row-layout";
-import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
+import type { EnvironmentId, EnvironmentMachineKind, ThreadUsageSummary } from "@t3tools/contracts";
 import type { ReactNode } from "react";
 import { Platform } from "nitro-ui-core";
 import { Text, View } from "nitro-ui-renderer";
@@ -113,6 +114,7 @@ export interface ThreadRowPrDisplay {
 }
 
 export interface ThreadRowItemContent {
+  readonly usage?: ThreadUsageSummary | null | undefined;
   /** The row's text colors on its surface; the screen's when absent. */
   readonly tone?: { readonly foreground: string; readonly tertiary: string; readonly time: string };
   readonly environmentId: EnvironmentId;
@@ -382,6 +384,19 @@ export function renderThreadRowToken(
         </View>
       );
     }
+    case "usage":
+      return content.usage ? (
+        <Text
+          fontSize={13}
+          lineHeight={METADATA_LINE_HEIGHT}
+          color={tertiary}
+          numberOfLines={1}
+          iosRenderer="core-text"
+          style={dimStyle}
+        >
+          {formatThreadUsageInline(content.usage)}
+        </Text>
+      ) : null;
     case "time":
       return (
         <Text

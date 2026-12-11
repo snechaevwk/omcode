@@ -1498,8 +1498,8 @@ function ChatsContent() {
     <View layout={{ flex: 1 }} style={{ background: inSidebar ? theme.drawer : theme.screen }}>
       <NavigationBar
         title={{
-          text: "T3 Code",
-          brand: true,
+          // oxlint-disable-next-line t3code/no-untranslated-copy -- product name
+          text: "OM Code",
           ...(connectionStatus === null
             ? {}
             : {
