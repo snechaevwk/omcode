@@ -219,10 +219,6 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly freshContext?: boolean;
   /** Defaults to true. Callers with their own retry queue opt out so a dead socket fails fast. */
   readonly resendAfterSocketLoss?: boolean;
-  /** OM Code: start a new thread as a run of this agent mode instead of a solo thread. */
-  readonly agentModeId?: string;
-  /** OM Code: the thread's agent mode run has ended; this message runs its flow again. */
-  readonly agentModeFollowUp?: boolean;
 }
 
 export interface InterruptThreadTurnInput extends ThreadCommandInput {
@@ -869,7 +865,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
                 ? {}
                 : { branch: bootstrap.branch }),
             };
-    const launchInput = {
+    const launch = request(ORCHESTRATION_V2_WS_METHODS.launchThread, {
       commandId,
       creationSource: input.creationSource ?? "web",
       threadId: input.threadId,
@@ -887,26 +883,8 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
         ...(context ? { context } : {}),
         attachments,
       },
-    };
-    const launch =
-      input.agentModeId !== undefined && bootstrap !== undefined
-        ? request(WS_METHODS.omAgentModesLaunch, {
-            modeId: input.agentModeId,
-            launch: launchInput,
-          })
-        : request(ORCHESTRATION_V2_WS_METHODS.launchThread, launchInput);
-    return yield* resend ? resendAfterSocketLoss(launch) : launch;
-  }
-
-  if (input.agentModeFollowUp === true) {
-    const followUp = request(WS_METHODS.omAgentModesFollowUp, {
-      runId: input.threadId,
-      messageId: input.message.messageId,
-      text: input.message.text,
-      attachments,
-      ...(context ? { context } : {}),
     });
-    return yield* resend ? resendAfterSocketLoss(followUp) : followUp;
+    return yield* resend ? resendAfterSocketLoss(launch) : launch;
   }
 
   const requestedMode = input.dispatchMode ?? "auto";

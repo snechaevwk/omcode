@@ -128,7 +128,7 @@ import {
 } from "../ThreadStatusIndicators";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
 import { useThreadShell } from "../../state/entities";
-import { useActiveAgentRun, withAgentRunStatus } from "~/om/agentModes/activeRun";
+import { useActiveReview, withReviewStatus } from "~/om/agentRoles/activeReview";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
@@ -920,12 +920,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     : null;
 
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
-  // OM Code: an agent mode run keeps its thread working while a role thread does the work.
-  const agentRun = useActiveAgentRun(thread.environmentId, thread.id);
-  const status = withAgentRunStatus(
-    resolveSidebarRowStatus({ ...thread, lastVisitedAt }),
-    agentRun,
-  );
+  // OM Code: a thread stays working while its reviewers check its changes.
+  const review = useActiveReview(thread.environmentId, thread.id);
+  const status = withReviewStatus(resolveSidebarRowStatus({ ...thread, lastVisitedAt }), review);
   const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
   const wokeAtDate = props.wokeAt === null ? null : parseTimestampDate(props.wokeAt);
   const isWoke =
@@ -1567,7 +1564,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <span aria-hidden>
             <WorkingDuration
               environmentId={thread.environmentId}
-              startedAt={agentRun?.startedAt ?? resolveWorkingStartedAt(thread)}
+              startedAt={review?.startedAt ?? resolveWorkingStartedAt(thread)}
             />
           </span>
         ) : status === "waiting" ? (

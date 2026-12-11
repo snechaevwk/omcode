@@ -4136,6 +4136,32 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     }),
   );
 
+  it.effect("commits written as the user put that rule before the repository's", () =>
+    Effect.gen(function* () {
+      const repoDir = yield* makeTempDir("t3code-git-manager-");
+      yield* initRepo(repoDir);
+      NodeFS.writeFileSync(
+        NodePath.join(repoDir, "AGENTS.md"),
+        "End with the model and harness that did the work.\n",
+      );
+      NodeFS.writeFileSync(NodePath.join(repoDir, "README.md"), "hello\n");
+      let commitInstructions: string | undefined;
+      const { manager } = yield* makeManager({
+        textGeneration: {
+          generateCommitMessage: (input) => {
+            commitInstructions = input.policy?.commitInstructions;
+            return Effect.succeed({ subject: "Update readme", body: "" });
+          },
+        },
+      });
+
+      yield* runStackedAction(manager, { cwd: repoDir, action: "commit" }, { asUser: true });
+
+      expect(commitInstructions).toMatch(/^This goes out under the user's name/);
+      expect(commitInstructions).toContain("End with the model and harness that did the work.");
+    }),
+  );
+
   it.effect("includes CLAUDE.md for Claude writers only when it differs from AGENTS.md", () =>
     Effect.gen(function* () {
       const repoDir = yield* makeTempDir("t3code-git-manager-");
@@ -4168,6 +4194,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
 
       expect(commitInstructions[0]).toContain("Local AGENTS.md:\nUse imperative subjects.");
       expect(commitInstructions[0]).not.toContain("Local CLAUDE.md:");
+      expect(commitInstructions[0]).not.toContain("under the user's name");
       expect(commitInstructions[1]).toContain("Local CLAUDE.md:\nMention the Claude provider.");
     }),
   );
@@ -5782,6 +5809,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       ProjectionStore.ProjectionStoreV2
     >,
     threadId: ThreadId,
+    options?: Parameters<GitManager.GitManager["Service"]["runStackedAction"]>[1],
   ) {
     const repoDir = yield* makeTempDir("t3code-git-manager-");
     yield* initRepo(repoDir);
@@ -5807,14 +5835,45 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       providers: [claudeWorkProvider],
       seed: seed(repoDir),
     });
-    yield* manager.runStackedAction({
-      actionId: "test-action-id",
-      cwd: repoDir,
-      action: "create_pr",
-      threadId,
-    });
+    yield* manager.runStackedAction(
+      {
+        actionId: "test-action-id",
+        cwd: repoDir,
+        action: "create_pr",
+        threadId,
+      },
+      options,
+    );
     return generatedPrompt;
   });
+
+  it.effect("create_pr written as the user credits no model or harness", () =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make("thread:pr-as-user");
+      const prompt = yield* createPrPrompt(
+        (worktreePath) =>
+          seedPrThread({
+            threadId,
+            worktreePath,
+            runs: [
+              {
+                modelSelection: {
+                  instanceId: claudeWorkProvider.instanceId,
+                  model: "claude-opus-5-5",
+                },
+                text: "Add the thread model file",
+              },
+            ],
+          }),
+        threadId,
+        { asUser: true },
+      );
+
+      expect(prompt).toContain("This goes out under the user's name");
+      expect(prompt).not.toContain("Change produced by");
+      expect(prompt).not.toContain('- model "claude-opus-5-5"');
+    }),
+  );
 
   it.effect("create_pr tells the writer which model and harness made the change", () =>
     Effect.gen(function* () {

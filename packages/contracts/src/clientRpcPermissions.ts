@@ -86,13 +86,12 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
-  // OM Code agent modes: editing roles and modes decides what later runs' agents are told.
-  [WS_METHODS.omAgentModesSaveRole]: AuthOrchestrationOperateScope,
-  [WS_METHODS.omAgentModesDeleteRole]: AuthOrchestrationOperateScope,
-  [WS_METHODS.omAgentModesSaveMode]: AuthOrchestrationOperateScope,
-  [WS_METHODS.omAgentModesDeleteMode]: AuthOrchestrationOperateScope,
-  [WS_METHODS.omAgentModesResetBuiltins]: AuthOrchestrationOperateScope,
-  [WS_METHODS.omAgentModesControl]: AuthOrchestrationOperateScope,
+  // OM Code agent roles: roles and a thread's setup decide what its agents are told and do.
+  [WS_METHODS.omAgentRolesSaveRole]: AuthOrchestrationOperateScope,
+  [WS_METHODS.omAgentRolesDeleteRole]: AuthOrchestrationOperateScope,
+  [WS_METHODS.omAgentRolesResetBuiltins]: AuthOrchestrationOperateScope,
+  [WS_METHODS.omAgentRolesSetThreadSetup]: AuthOrchestrationOperateScope,
+  [WS_METHODS.omAgentRolesControl]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // An answer, a resume and a cancel each decide what a run's agents do next.
   [WS_METHODS.workflowsAnswer]: AuthOrchestrationOperateScope,

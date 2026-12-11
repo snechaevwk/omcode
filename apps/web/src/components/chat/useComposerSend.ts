@@ -1,5 +1,4 @@
-import { useSendsAgentModeFollowUp } from "~/om/agentModes/followUp";
-import { readAgentModeChoice } from "~/om/agentModes/modeChoice";
+import { useSetupChipForSend, withSetupChip } from "~/om/agentRoles/composerSetup";
 import * as Equal from "effect/Equal";
 import { msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -407,7 +406,7 @@ export function useComposerSend(input: ComposerSendInput) {
   const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
     reportFailure: false,
   });
-  const sendsAgentModeFollowUp = useSendsAgentModeFollowUp(
+  const prepareSetupChip = useSetupChipForSend(
     environmentId,
     isLocalDraftThread ? null : (activeThread?.id ?? null),
   );
@@ -1594,6 +1593,18 @@ export function useComposerSend(input: ComposerSendInput) {
       }
     }
 
+    // OM Code: a new thread's setup is saved before it starts; a changed setup rides on this message.
+    const setupChipResult =
+      failure === null
+        ? await prepareSetupChip({
+            threadId: threadIdForSend,
+            projectId: activeProject.id,
+            draftId: isLocalDraftThread ? draftId : null,
+          })
+        : null;
+    if (setupChipResult?._tag === "Failure") failure = setupChipResult.failure;
+    const setupChip = setupChipResult?._tag === "Chip" ? setupChipResult.chip : null;
+
     let backgroundDraftOpened = false;
     let turnStartSucceeded = false;
     if (failure === null && turnAttachmentsResult._tag === "Success") {
@@ -1639,8 +1650,6 @@ export function useComposerSend(input: ComposerSendInput) {
           )
         : null;
       if (backgroundThreadRef) beginBackgroundDraftSubmissionByRef(backgroundThreadRef);
-      const agentModeId =
-        isLocalDraftThread && draftId !== null ? readAgentModeChoice(draftId) : null;
       const startPromise = startThreadTurn({
         environmentId,
         input: {
@@ -1649,12 +1658,15 @@ export function useComposerSend(input: ComposerSendInput) {
             messageId: messageIdForSend,
             role: "user",
             attachments: turnAttachmentsResult.value,
-            ...withMessageContext({
-              text: outgoingMessageText,
-              context: buildOutgoingMessageContext(
-                boundAttachmentIds(turnAttachmentsResult.value, composerAttachmentsSnapshot),
-              ),
-            }),
+            ...(() => {
+              const message = withMessageContext({
+                text: outgoingMessageText,
+                context: buildOutgoingMessageContext(
+                  boundAttachmentIds(turnAttachmentsResult.value, composerAttachmentsSnapshot),
+                ),
+              });
+              return setupChip === null ? message : withSetupChip(message, setupChip);
+            })(),
           },
           modelSelection: ctxSelectedModelSelection,
           titleSeed: title,
@@ -1663,8 +1675,6 @@ export function useComposerSend(input: ComposerSendInput) {
           dispatchMode: turnDispatchMode,
           ...(freshArm === undefined ? {} : { freshContext: true }),
           ...(bootstrap ? { bootstrap } : {}),
-          ...(agentModeId === null ? {} : { agentModeId }),
-          ...(sendsAgentModeFollowUp && !isLocalDraftThread ? { agentModeFollowUp: true } : {}),
           createdAt: messageCreatedAt,
         },
       });

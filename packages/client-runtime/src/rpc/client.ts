@@ -71,9 +71,9 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.subscribeServerConfig
   | typeof WS_METHODS.subscribeServerLifecycle
   | typeof WS_METHODS.scheduledTasksSubscribe
-  | typeof WS_METHODS.omAgentModesSubscribe
-  | typeof WS_METHODS.omAgentModesSubscribeRun
-  | typeof WS_METHODS.omAgentModesSubscribeActiveRuns
+  | typeof WS_METHODS.omAgentRolesSubscribe
+  | typeof WS_METHODS.omAgentRolesSubscribeThread
+  | typeof WS_METHODS.omAgentRolesSubscribeActive
   | typeof WS_METHODS.workflowsSubscribe
   | typeof WS_METHODS.workflowsCounts
   | typeof WS_METHODS.serverGetStorageCleanupReport
