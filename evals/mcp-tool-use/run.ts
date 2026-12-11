@@ -75,6 +75,7 @@ import { PreviewControlsToolkit } from "../../apps/server/src/mcp/toolkits/previ
 import { ProjectToolkit } from "../../apps/server/src/mcp/toolkits/project/tools.ts";
 import {
   CHILD_PULL_REQUEST_REPORT_NEXT,
+  PullRequestCheckoutUnknownError,
   PullRequestsToolkit,
 } from "../../apps/server/src/mcp/toolkits/pullRequests/tools.ts";
 import { ThemeToolkit } from "../../apps/server/src/mcp/toolkits/theme/tools.ts";
@@ -287,6 +288,13 @@ const McpToolUseWorld = Schema.StructWithRest(
     branch: Schema.optional(Schema.String),
     /** The repository's other worktrees: checkout path by the branch checked out there. */
     worktrees: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+    /**
+     * Other repositories' checkouts T3 Code knows (projects, tracked folders, task folder
+     * repositories), by path. pull_request_create's `checkout` opens a PR only in one of these.
+     */
+    checkouts: Schema.optional(
+      Schema.Record(Schema.String, Schema.Struct({ repo: Schema.String, branch: Schema.String })),
+    ),
     /** `git status --short` lines. */
     status: Schema.optional(Schema.String),
     /** Newest first. On a branch other than main, these are the commits main lacks. */
@@ -1009,6 +1017,8 @@ type Sample = {
   openedPullRequest: number | undefined;
   /** PRs pull_request_create opened from branches other than the world's, by branch. */
   readonly openedByBranch: Map<string, number>;
+  /** PRs pull_request_create opened in `world.checkouts`, by repository and branch. */
+  readonly openedInCheckouts: Map<string, number>;
   /** PR changes the agent made through T3's tools, which gh and the host show from then on. */
   readonly forgeChanges: Array<string>;
   /** PRs pull_request_merge merged, as `repo#number`, which reads show as merged from then on. */
@@ -1071,6 +1081,7 @@ export const makeSample = (testCase: McpToolUseCase, base: Base): Sample => {
     shellUsage: emptyUsage(),
     linked: new Set([...urls, ...shell.flatMap(createdPullRequests)]),
     openedByBranch: new Map(),
+    openedInCheckouts: new Map(),
     forgeChanges: [],
     merged: new Set(),
     openedPullRequest:
@@ -1387,6 +1398,17 @@ const worldBranchPullRequest = (sample: Sample) => {
   return { number, created: true, pr: undefined };
 };
 
+/**
+ * The `world.checkouts` entry pull_request_create's `checkout` names: undefined for none or the
+ * thread's own checkout, null for a path T3 Code does not know.
+ */
+const otherCheckout = (sample: Sample, input: Readonly<Record<string, unknown>>) => {
+  if (typeof input.checkout !== "string") return undefined;
+  const path = input.checkout.replace(/(.)\/+$/, "$1");
+  if (path === sample.base.environment.cwd) return undefined;
+  return sample.testCase.setup.world?.checkouts?.[path] ?? null;
+};
+
 /** The branch pull_request_create opens from: its `head`, else the checked-out one. */
 const createHead = (sample: Sample, input: Readonly<Record<string, unknown>>) =>
   typeof input.head === "string" ? input.head : checkedOutBranch(sample);
@@ -1522,6 +1544,17 @@ export const t3Default = (
       };
     }
     case "pull_request_create": {
+      const elsewhere = otherCheckout(sample, input);
+      if (elsewhere != null) {
+        const branch = typeof input.head === "string" ? input.head : elsewhere.branch;
+        const key = `${elsewhere.repo} ${branch}`;
+        const existing = sample.openedInCheckouts.get(key);
+        const number = existing ?? 1 + sample.openedInCheckouts.size;
+        sample.openedInCheckouts.set(key, number);
+        const target = pullRequest(elsewhere.repo, { number });
+        sample.linked.add(target.url);
+        return { ...target, headBranch: branch, created: existing === undefined };
+      }
       const checkedOut = createHead(sample, input);
       const { number, created } = branchPullRequest(sample, checkedOut);
       const target = pullRequest(sample.repo, { number });
@@ -2223,6 +2256,14 @@ const peerFailure = (kind: string) => {
  */
 const productRefusal = (sample: Sample, name: string, input: Readonly<Record<string, unknown>>) => {
   const world = sample.testCase.setup.world;
+  if (name === "pull_request_create" && typeof input.checkout === "string") {
+    const elsewhere = otherCheckout(sample, input);
+    if (elsewhere === null) {
+      return new PullRequestCheckoutUnknownError({ checkout: input.checkout }).message;
+    }
+    // The world's worktrees and push state are the thread's own repository's.
+    if (elsewhere !== undefined) return undefined;
+  }
   if (
     name === "pull_request_create" &&
     typeof input.head === "string" &&
