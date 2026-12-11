@@ -24,13 +24,17 @@ import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Base64Url from "effect/encoding/Base64Url";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as GitManager from "../../../git/GitManager.ts";
+import * as AgentRoles from "../../../om/agentRoles/AgentRoles.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as PullRequestWatchService from "../../../pullRequest/PullRequestWatchService.ts";
+import { isCheckoutInFolders } from "../../../pullRequest/checkoutFolders.ts";
 import { resolveTarget, type ResolvedTarget } from "../../../pullRequest/pullRequestTarget.ts";
 import * as PullRequestReviewGuideService from "../../../pullRequest/PullRequestReviewGuideService.ts";
 import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
@@ -74,6 +78,9 @@ import {
   PullRequestProjectNotFoundError,
   PullRequestsToolkit,
   type ThreadPullRequestEntry,
+  type QueuedPullRequestResult,
+  QUEUED_FOR_REVIEW_NOTE,
+  QUEUED_FOR_TURN_END_NOTE,
   alreadyEndedWatchNext,
   CHECKS_ALREADY_PASSED_WATCH_NEXT,
   CHILD_PULL_REQUEST_REPORT_NEXT,
@@ -385,10 +392,13 @@ const make = Effect.gen(function* () {
 
   const projects = yield* ProjectService.ProjectService;
   const taskFolders = yield* TaskFolders.TaskFolders;
+  const agentRoles = yield* AgentRoles.AgentRoles;
   const random = yield* SecureRandom.SecureRandom;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
   // The administrator's limit, fixed for the server's life as it is where turns start.
-  const maxRuntimeMode = (yield* ServerSettings.ServerSettingsService).managedPolicy?.limits
-    ?.maxRuntimeMode;
+  const maxRuntimeMode = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
 
   const commandId = (tag: string, threadId: ThreadId) =>
     random.uuidV4().pipe(
@@ -724,7 +734,41 @@ const make = Effect.gen(function* () {
       ].find(isWanted);
       if (folder !== undefined) return { cwd: folder, projectId: candidate.id };
     }
+    const { pullRequestCheckoutFolders } = yield* serverSettings.getSettings.pipe(
+      Effect.mapError((cause) => new PullRequestForgeError({ cause })),
+    );
+    const listed = yield* isCheckoutInFolders(requested, pullRequestCheckoutFolders).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+    // A checkout outside every project opens its pull request under the calling thread's.
+    if (listed) return { cwd: path.resolve(requested), projectId: project.id };
     return yield* new PullRequestCheckoutUnknownError({ checkout: requested });
+  });
+
+  /**
+   * In a thread whose pull requests wait for its review, the checkout joins that review instead
+   * of being pushed, and its pull request opens once the review is done.
+   */
+  const queueForReview = Effect.fn("PullRequestsToolkit.queueForReview")(function* (
+    thread: OrchestrationV2ThreadShell,
+    checkout: { readonly cwd: string; readonly projectId: string },
+    head: string | undefined,
+  ) {
+    const waits = yield* agentRoles.pullRequestsWait(thread.id);
+    if (waits === null) return null;
+    const at = head === undefined ? checkout.cwd : yield* git.worktreeOfBranch(checkout.cwd, head);
+    yield* agentRoles.queueCheckout({
+      threadId: thread.id,
+      path: at,
+      projectId: checkout.projectId,
+    });
+    const result: QueuedPullRequestResult = {
+      queued: true,
+      checkout: at,
+      note: waits.reviewers ? QUEUED_FOR_REVIEW_NOTE : QUEUED_FOR_TURN_END_NOTE,
+    };
+    return result;
   });
 
   const identityOf = (target: ResolvedTarget) => ({
@@ -1238,6 +1282,14 @@ const make = Effect.gen(function* () {
           return yield* new PullRequestProjectNotFoundError({ repository: "" });
         }
         const { cwd, projectId } = yield* knownCheckout(thread, project, input.checkout);
+        const queued = yield* queueForReview(thread, { cwd, projectId }, input.head).pipe(
+          Effect.mapError((error) =>
+            error._tag === "AgentRolesError"
+              ? new PullRequestForgeError({ detail: error.message, cause: error })
+              : forgeFailure(error),
+          ),
+        );
+        if (queued !== null) return queued;
         const create = (
           pushHooks?: Parameters<
             GitManager.GitManager["Service"]["createPullRequest"]

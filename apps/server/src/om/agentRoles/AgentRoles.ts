@@ -31,6 +31,7 @@ import {
 } from "@t3tools/contracts";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -54,14 +55,22 @@ import * as ProcessRunner from "../../processRunner.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as PullRequestWatchService from "../../pullRequest/PullRequestWatchService.ts";
 import { forkParked } from "../../serverActivation.ts";
-import { type CheckoutState, decisionLogPath, readCheckout, textHash } from "./checkout.ts";
+import * as TaskFolders from "../../workspace/TaskFolders.ts";
+import { decisionLogPath, readCheckout, textHash } from "./checkout.ts";
 import {
   afterRound,
   applyResponses,
+  changedCheckouts,
+  checkoutsFingerprint,
+  checkoutsToPublish,
   endCycle,
   entryId,
   isCycleActive,
   publishMode,
+  pullRequestsWait,
+  queueCheckout,
+  type ReviewedCheckout,
+  settleCheckouts,
   setupReviewers,
   startCycle,
   ThreadRecord,
@@ -160,6 +169,19 @@ export class AgentRoles extends Context.Service<
     /** Threads whose reviewers or publishing are going, for the sidebar. */
     readonly active: Stream.Stream<ReadonlyArray<AgentRolesActiveThread>>;
     readonly control: (input: AgentRolesControlInput) => Effect.Effect<void, AgentRolesError>;
+    /**
+     * Whether a pull request the thread's main agent asks for waits for the thread's next cycle,
+     * and whether reviewers check it first. Null when it opens right away.
+     */
+    readonly pullRequestsWait: (
+      threadId: string,
+    ) => Effect.Effect<{ readonly reviewers: boolean } | null>;
+    /** Has the next cycle review `path` with the thread's own checkout and open its pull request. */
+    readonly queueCheckout: (input: {
+      readonly threadId: string;
+      readonly path: string;
+      readonly projectId: string;
+    }) => Effect.Effect<void, AgentRolesError>;
     /** Tokens and estimated cost of the thread and each reviewer thread. */
     readonly usage: (threadId: string) => Effect.Effect<AgentRolesUsage, AgentRolesError>;
   }
@@ -174,6 +196,7 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const processes = yield* ProcessRunner.ProcessRunner;
   const git = yield* GitManager.GitManager;
+  const taskFolders = yield* TaskFolders.TaskFolders;
   const pullRequestWatch = yield* PullRequestWatchService.PullRequestWatchService;
   const environmentId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
@@ -372,6 +395,7 @@ const make = Effect.gen(function* () {
           },
           cycle: null,
           reviewedFingerprint: null,
+          checkouts: [],
           seq: 0,
           turns: {},
         });
@@ -380,42 +404,102 @@ const make = Effect.gen(function* () {
     return fresh;
   });
 
-  const checkoutPath = Effect.fn("AgentRoles.checkoutPath")(function* (record: ThreadRecord) {
+  /**
+   * The checkouts a cycle covers, the thread's own first: the one it runs in, the other
+   * repositories of its task folder, and those the main agent asked a pull request for.
+   */
+  const checkoutsOf = Effect.fn("AgentRoles.checkoutsOf")(function* (record: ThreadRecord) {
     const shell = yield* threads
       .getThreadShell(ThreadId.make(record.state.threadId))
       .pipe(Effect.orElseSucceed(() => null));
-    if (shell?.worktreePath) return shell.worktreePath;
-    const project = yield* projects
-      .getById(ProjectId.make(record.state.projectId))
-      .pipe(Effect.orElseSucceed(() => Option.none()));
-    return Option.isSome(project) ? project.value.workspaceRoot : null;
+    const worktreePath = shell?.worktreePath ?? null;
+    const own =
+      worktreePath ??
+      (yield* projects.getById(ProjectId.make(record.state.projectId)).pipe(
+        Effect.map((project) => Option.getOrNull(project)?.workspaceRoot ?? null),
+        Effect.orElseSucceed(() => null),
+      ));
+    const taskFolder =
+      worktreePath === null
+        ? null
+        : yield* taskFolders.find(worktreePath).pipe(Effect.orElseSucceed(() => null));
+    const key = normalizeProjectPathForComparison;
+    const queued = new Set(record.checkouts.map((checkout) => key(checkout.path)));
+    const seen = new Set<string>();
+    // The thread's own checkouts are never settled: they are reviewed whenever they change.
+    const candidates = [
+      ...(own === null ? [] : [{ path: own, projectId: record.state.projectId, published: null }]),
+      ...(taskFolder?.repositories.map((repository) => ({
+        path: repository.worktreePath,
+        projectId: taskFolder.projectId,
+        published: null,
+      })) ?? []),
+      ...record.checkouts,
+    ].filter((candidate) => {
+      const at = key(candidate.path);
+      if (seen.has(at)) return false;
+      seen.add(at);
+      return true;
+    });
+    const read = yield* Effect.forEach(
+      candidates,
+      (candidate) =>
+        readCheckout(processes, candidate.path).pipe(
+          Effect.map((state): ReadonlyArray<ReviewedCheckout> =>
+            state === null
+              ? []
+              : [
+                  {
+                    state,
+                    projectId: candidate.projectId,
+                    own: own !== null && key(candidate.path) === key(own),
+                    queued: queued.has(key(candidate.path)),
+                    published: candidate.published,
+                  },
+                ],
+          ),
+        ),
+      { concurrency: 4 },
+    );
+    return read.flat();
   });
 
-  const checkoutOf = Effect.fn("AgentRoles.checkoutOf")(function* (record: ThreadRecord) {
-    const at = yield* checkoutPath(record);
-    return at === null ? null : yield* readCheckout(processes, at);
-  });
+  const fingerprintOf = (record: ThreadRecord) =>
+    checkoutsOf(record).pipe(
+      Effect.map((checkouts) => {
+        const changed = changedCheckouts(checkouts);
+        return changed.length === 0 ? null : checkoutsFingerprint(changed);
+      }),
+    );
 
   const reviewContext = Effect.fn("AgentRoles.reviewContext")(function* (
     record: ThreadRecord,
-    checkout: CheckoutState,
+    checkouts: ReadonlyArray<ReviewedCheckout>,
   ) {
     const found = yield* threads
       .getThreadRecords(ThreadId.make(record.state.threadId), ["messages"])
       .pipe(Effect.orElseSucceed(() => null));
     const messages = found?.messages ?? [];
-    const log = decisionLogPath(checkout.branch);
+    const own = (checkouts.find((checkout) => checkout.own) ?? checkouts[0]!).state;
+    const changed = changedCheckouts(checkouts).map((checkout) => checkout.state);
+    const log = decisionLogPath(own.branch);
     const logExists =
       log !== null &&
-      (yield* fs.exists(path.join(checkout.path, log)).pipe(Effect.orElseSucceed(() => false)));
+      (yield* fs.exists(path.join(own.path, log)).pipe(Effect.orElseSucceed(() => false)));
     const context: ReviewContext = {
-      checkout,
+      checkouts: changed.length === 0 ? [own] : changed,
       request: messages
         .filter((message) => message.role === "user" && message.createdBy === "user")
         .map((message) => plainUserText(message.text))
         .filter((text) => text !== ""),
       claims: messages.findLast((message) => message.role === "assistant")?.text ?? "",
-      decisionLog: logExists || record.state.setup.autonomous ? log : null,
+      // Relative to the thread's own checkout, so named in full once others are reviewed too.
+      decisionLog:
+        log !== null && (logExists || record.state.setup.autonomous)
+          ? changed.length > 1
+            ? path.join(own.path, log)
+            : log
+          : null,
     };
     return context;
   });
@@ -656,11 +740,13 @@ const make = Effect.gen(function* () {
 
   const roles = () => SubscriptionRef.get(documentRef).pipe(Effect.map((doc) => doc.roles));
 
-  const requireCheckout = Effect.fn("AgentRoles.requireCheckout")(function* (record: ThreadRecord) {
-    const checkout = yield* checkoutOf(record);
-    return checkout === null
+  const requireCheckouts = Effect.fn("AgentRoles.requireCheckouts")(function* (
+    record: ThreadRecord,
+  ) {
+    const checkouts = yield* checkoutsOf(record);
+    return checkouts.length === 0
       ? yield* fail("The thread's checkout is not a git repository.")
-      : checkout;
+      : checkouts;
   });
 
   const findingsRound = Effect.fn("AgentRoles.findingsRound")(function* (threadId: string) {
@@ -671,8 +757,7 @@ const make = Effect.gen(function* () {
       const role = findings.find((candidate) => candidate.id === id);
       return role === undefined ? [] : [role];
     });
-    const checkout = yield* requireCheckout(record);
-    const context = yield* reviewContext(record, checkout);
+    const context = yield* reviewContext(record, yield* requireCheckouts(record));
     const at = yield* now;
     yield* addEntries(
       threadId,
@@ -787,8 +872,7 @@ const make = Effect.gen(function* () {
     const cycle = record.cycle!;
     const { guard } = setupReviewers(record, yield* roles());
     if (guard !== undefined) {
-      const checkout = yield* requireCheckout(record);
-      const context = yield* reviewContext(record, checkout);
+      const context = yield* reviewContext(record, yield* requireCheckouts(record));
       const entry = newEntry(guard, cycle.number, cycle.round, yield* now);
       yield* addEntries(threadId, [entry]);
       const { report, problem } = yield* runReviewer(
@@ -820,71 +904,55 @@ const make = Effect.gen(function* () {
     }));
   });
 
-  const outcome = Effect.fn("AgentRoles.outcome")(function* (threadId: string) {
-    const record = yield* getRecord(threadId);
-    const cycle = record.cycle!;
-    const reviews = record.state.reviews.filter((entry) => entry.cycle === cycle.number);
-    const at = yield* now;
-    if (record.state.setup.outcome === "summary") {
-      if (reviews.length > 0) {
-        const counted = yield* update(threadId, (current) => ({
-          ...current,
-          seq: current.seq + 1,
-        }));
-        const links = [...new Set(reviews.map((entry) => entry.roleId))].flatMap((roleId) => {
-          const entry = reviews.findLast((candidate) => candidate.roleId === roleId)!;
-          const link = roleThreadLink(counted, entry);
-          return link === null ? [] : [link];
-        });
-        yield* sendToMain(
-          counted,
-          summaryPrompt({ reviews, links, autonomous: counted.state.setup.autonomous }),
-          undefined,
-          { summary: "Reviewers are done: summary requested", outcome: "completed" },
-        );
-      }
-      const after = yield* checkoutOf(record);
-      yield* update(threadId, (current) => ({
-        ...endCycle(current, null, at),
-        reviewedFingerprint: after?.fingerprint ?? current.reviewedFingerprint,
-      }));
-      return;
-    }
-    const mode = publishMode(record);
-    if (mode === "wait") {
-      yield* update(threadId, (current) => ({
-        ...current,
-        cycle: { ...current.cycle!, phase: "held" },
-        state: {
-          ...current.state,
-          status: "waiting",
-          detail: "Guard held this change. Open the PR anyway, or ask for fixes.",
-        },
-      }));
-      return;
-    }
-    const checkout = yield* requireCheckout(record);
-    if (checkout.files.length === 0) {
-      yield* update(threadId, (current) => endCycle(current, "Nothing to publish.", at));
-      return;
-    }
+  const sendSummary = Effect.fn("AgentRoles.sendSummary")(function* (
+    threadId: string,
+    reviews: ReadonlyArray<ReviewEntry>,
+  ) {
+    const counted = yield* update(threadId, (current) => ({ ...current, seq: current.seq + 1 }));
+    const links = [...new Set(reviews.map((entry) => entry.roleId))].flatMap((roleId) => {
+      const entry = reviews.findLast((candidate) => candidate.roleId === roleId)!;
+      const link = roleThreadLink(counted, entry);
+      return link === null ? [] : [link];
+    });
+    yield* sendToMain(
+      counted,
+      summaryPrompt({ reviews, links, autonomous: counted.state.setup.autonomous }),
+      undefined,
+      { summary: "Reviewers are done: summary requested", outcome: "completed" },
+    );
+  });
+
+  /** Commits, pushes and opens one checkout's pull request, and watches one it opened. */
+  const publishCheckout = Effect.fn("AgentRoles.publishCheckout")(function* (input: {
+    readonly record: ThreadRecord;
+    readonly checkout: ReviewedCheckout;
+    readonly actionId: string;
+    readonly draft: boolean;
+    readonly reviews: ReadonlyArray<ReviewEntry>;
+  }) {
+    const { record, checkout } = input;
+    const { state } = checkout;
+    const threadId = ThreadId.make(record.state.threadId);
     const published = yield* git
       .runStackedAction(
         {
-          actionId: `${ID_PREFIX}${threadId}:${cycle.number}`,
-          cwd: checkout.path,
+          actionId: input.actionId,
+          cwd: state.path,
           action: "commit_push_pr",
-          featureBranch: checkout.branch === null || checkout.branch === checkout.defaultBranch,
-          threadId: ThreadId.make(threadId),
-          projectId: ProjectId.make(record.state.projectId),
+          featureBranch: state.branch === null || state.branch === state.defaultBranch,
+          threadId,
+          projectId: ProjectId.make(checkout.projectId),
         },
         {
           asUser: true,
           pullRequest: {
-            draft: mode === "draft",
+            draft: input.draft,
             notes: pullRequestNotes({
-              reviews,
-              decisionLog: record.state.setup.autonomous ? decisionLogPath(checkout.branch) : null,
+              reviews: input.reviews,
+              decisionLog:
+                checkout.own && record.state.setup.autonomous
+                  ? decisionLogPath(state.branch)
+                  : null,
             }),
           },
         },
@@ -902,12 +970,7 @@ const make = Effect.gen(function* () {
     // Only a pull request this action opened is watched, so a watch the user stopped stays off.
     if (published.opened && published.url !== null) {
       yield* pullRequestWatch
-        .setWatching({
-          threadId: ThreadId.make(threadId),
-          target: { url: published.url },
-          watching: true,
-          until: "merged",
-        })
+        .setWatching({ threadId, target: { url: published.url }, watching: true, until: "merged" })
         .pipe(
           Effect.catch((error) =>
             Effect.logWarning("Could not watch the pull request", {
@@ -917,10 +980,10 @@ const make = Effect.gen(function* () {
           ),
         );
     }
-    const after = yield* checkoutOf(record);
+    const after = yield* readCheckout(processes, state.path);
     // The commit and push can succeed while the pull request does not, such as on a remote
     // with no forge; the user then has the branch to open one from.
-    const pushed = after !== null && after.head !== checkout.head;
+    const pushed = after !== null && after.head !== state.head;
     const detail =
       published.problem === null
         ? published.url === null
@@ -929,22 +992,86 @@ const make = Effect.gen(function* () {
         : pushed
           ? `Pushed \`${after.branch ?? after.head.slice(0, 12)}\`. Pull request failed: ${published.problem}`
           : `Could not publish: ${published.problem}`;
+    return {
+      name: path.basename(state.path),
+      path: state.path,
+      own: checkout.own,
+      url: published.url,
+      detail,
+      failed: published.problem !== null && !pushed,
+      // What a queued checkout is settled at, so it is not published again until it changes.
+      settledAt: checkout.queued && !checkout.own ? (after?.fingerprint ?? null) : null,
+    };
+  });
+
+  const outcome = Effect.fn("AgentRoles.outcome")(function* (threadId: string) {
+    const record = yield* getRecord(threadId);
+    const cycle = record.cycle!;
+    const reviews = record.state.reviews.filter((entry) => entry.cycle === cycle.number);
+    const at = yield* now;
+    const summary = record.state.setup.outcome === "summary";
+    const publishing = checkoutsToPublish(record, changedCheckouts(yield* checkoutsOf(record)));
+    if (publishing.length === 0 && !summary) {
+      yield* update(threadId, (current) => endCycle(current, "Nothing to publish.", at));
+      return;
+    }
+    const mode = publishMode(record);
+    if (publishing.length > 0 && mode === "wait") {
+      yield* update(threadId, (current) => ({
+        ...current,
+        cycle: { ...current.cycle!, phase: "held" },
+        state: {
+          ...current.state,
+          status: "waiting",
+          detail: "Guard held this change. Open the PR anyway, or ask for fixes.",
+        },
+      }));
+      return;
+    }
+    const results = yield* Effect.forEach(publishing, (checkout, index) =>
+      publishCheckout({
+        record,
+        checkout,
+        actionId: `${ID_PREFIX}${threadId}:${cycle.number}${index === 0 ? "" : `:${index}`}`,
+        draft: mode === "draft",
+        reviews,
+      }),
+    );
+    if (summary && reviews.length > 0) yield* sendSummary(threadId, reviews);
+    const settled = results.flatMap((result) =>
+      result.failed || result.settledAt === null
+        ? []
+        : [{ path: result.path, fingerprint: result.settledAt }],
+    );
+    const fingerprint = yield* fingerprintOf({
+      ...record,
+      checkouts: settleCheckouts(record.checkouts, settled),
+    });
+    const details = results.flatMap((result) =>
+      result.detail === null
+        ? []
+        : [results.length === 1 ? result.detail : `\`${result.name}\`: ${result.detail}`],
+    );
+    const opened =
+      results.find((result) => result.own && result.url !== null) ??
+      results.find((result) => result.url !== null);
     yield* update(threadId, (current) => {
       const ended = endCycle(
         current,
-        detail,
+        details.length === 0 ? null : details.join(" "),
         at,
-        published.problem !== null && !pushed ? "failed" : "idle",
+        results.some((result) => result.failed) ? "failed" : "idle",
       );
       return {
         ...ended,
-        reviewedFingerprint: after?.fingerprint ?? current.reviewedFingerprint,
+        checkouts: settleCheckouts(current.checkouts, settled),
+        reviewedFingerprint: fingerprint ?? current.reviewedFingerprint,
         state: {
           ...ended.state,
           pullRequest:
-            published.url === null
+            opened?.url == null
               ? current.state.pullRequest
-              : { url: published.url, draft: mode === "draft" },
+              : { url: opened.url, draft: mode === "draft" },
         },
       };
     });
@@ -1013,10 +1140,7 @@ const make = Effect.gen(function* () {
   ) {
     const record = yield* getRecord(threadId);
     const allRoles = yield* roles();
-    const { findings, guard } = setupReviewers(record, allRoles);
-    const wanted =
-      findings.length > 0 || guard !== undefined || record.state.setup.outcome === "pull_request";
-    if (!wanted) {
+    if (pullRequestsWait(record, allRoles) === null) {
       if (force) return yield* fail("This thread has no reviewers.");
       return;
     }
@@ -1031,15 +1155,32 @@ const make = Effect.gen(function* () {
       // The main agent asked the user something; its work is not done.
       if (runtimeRequests.some((request) => request.status === "pending")) return;
     }
-    const checkout = yield* checkoutOf(record);
-    if (checkout === null || checkout.files.length === 0) {
+    const fingerprint = yield* fingerprintOf(record);
+    if (fingerprint === null) {
       if (force) return yield* fail("There are no changes to review.");
       return;
     }
-    if (!force && checkout.fingerprint === record.reviewedFingerprint) return;
+    if (!force && fingerprint === record.reviewedFingerprint) return;
     const at = yield* now;
-    yield* update(threadId, (current) => startCycle(current, allRoles, checkout.fingerprint, at));
+    yield* update(threadId, (current) => startCycle(current, allRoles, fingerprint, at));
     yield* startDriving(threadId);
+  });
+
+  const pullRequestsWaitFor = Effect.fn("AgentRoles.pullRequestsWait")(function* (
+    threadId: string,
+  ) {
+    const record = (yield* SubscriptionRef.get(records)).get(threadId);
+    return record === undefined ? null : pullRequestsWait(record, yield* roles());
+  });
+
+  const queueCheckoutFor = Effect.fn("AgentRoles.queueCheckout")(function* (input: {
+    readonly threadId: string;
+    readonly path: string;
+    readonly projectId: string;
+  }) {
+    yield* update(input.threadId, (current) =>
+      queueCheckout(current, { path: input.path, projectId: input.projectId }),
+    );
   });
 
   const control = Effect.fn("AgentRoles.control")(function* (input: AgentRolesControlInput) {
@@ -1213,6 +1354,8 @@ const make = Effect.gen(function* () {
       ),
     ),
     control,
+    pullRequestsWait: pullRequestsWaitFor,
+    queueCheckout: queueCheckoutFor,
     usage,
   });
 });

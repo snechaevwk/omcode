@@ -76,6 +76,7 @@ import { ProjectToolkit } from "../../apps/server/src/mcp/toolkits/project/tools
 import {
   CHILD_PULL_REQUEST_REPORT_NEXT,
   PullRequestCheckoutUnknownError,
+  QUEUED_FOR_REVIEW_NOTE,
   PullRequestsToolkit,
 } from "../../apps/server/src/mcp/toolkits/pullRequests/tools.ts";
 import { ThemeToolkit } from "../../apps/server/src/mcp/toolkits/theme/tools.ts";
@@ -295,6 +296,8 @@ const McpToolUseWorld = Schema.StructWithRest(
     checkouts: Schema.optional(
       Schema.Record(Schema.String, Schema.Struct({ repo: Schema.String, branch: Schema.String })),
     ),
+    /** The thread has OM Code reviewers: pull_request_create queues the checkout, pushing nothing. */
+    reviewHolds: Schema.optional(Schema.Boolean),
     /** `git status --short` lines. */
     status: Schema.optional(Schema.String),
     /** Newest first. On a branch other than main, these are the commits main lacks. */
@@ -1545,6 +1548,11 @@ export const t3Default = (
     }
     case "pull_request_create": {
       const elsewhere = otherCheckout(sample, input);
+      if (sample.testCase.setup.world?.reviewHolds === true) {
+        const checkout =
+          typeof input.checkout === "string" ? input.checkout : sample.base.environment.cwd;
+        return { queued: true, checkout, note: QUEUED_FOR_REVIEW_NOTE };
+      }
       if (elsewhere != null) {
         const branch = typeof input.head === "string" ? input.head : elsewhere.branch;
         const key = `${elsewhere.repo} ${branch}`;

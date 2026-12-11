@@ -56,6 +56,7 @@ import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerHttp from "../http.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as AgentRoles from "../om/agentRoles/AgentRoles.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
 import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
 import * as ToolFailures from "./ToolFailures.ts";
@@ -125,6 +126,7 @@ const layerPullRequestsTest = McpHttpServer.layerPullRequestsToolkit.pipe(
       Layer.mock(PullRequestService.PullRequestService)({}),
       Layer.mock(GitManager.GitManager)({}),
       Layer.mock(TaskFolders.TaskFolders)({}),
+      Layer.mock(AgentRoles.AgentRoles)({}),
       Layer.mock(Orchestrator.OrchestratorV2)({}),
       Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
       ServerSettings.layerTest(),
@@ -2165,6 +2167,7 @@ it.effect(
               }),
               Layer.mock(GitManager.GitManager)({}),
               Layer.mock(TaskFolders.TaskFolders)({}),
+              Layer.mock(AgentRoles.AgentRoles)({}),
               Layer.mock(Orchestrator.OrchestratorV2)({}),
               Layer.mock(ProjectionStore.ProjectionStoreV2)({
                 getThreadShell: (threadId) =>
@@ -2282,6 +2285,7 @@ it.effect("admits an MCP request while the thread's forge lookup has not answere
             }),
             Layer.mock(GitManager.GitManager)({}),
             Layer.mock(TaskFolders.TaskFolders)({}),
+            Layer.mock(AgentRoles.AgentRoles)({}),
             Layer.mock(Orchestrator.OrchestratorV2)({}),
             Layer.mock(ProjectionStore.ProjectionStoreV2)({
               getThreadShell: () =>

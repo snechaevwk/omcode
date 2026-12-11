@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import {
+  PULL_REQUEST_CHECKOUT_FOLDERS_MAX,
   type ProviderInstanceId,
   type ServerSettings,
   type SourceControlWritingStyleMode,
@@ -67,6 +68,68 @@ const MODE_OPTIONS: Record<SourceControlWritingStyleMode, { label: string; descr
       ),
     },
   };
+
+function parseCheckoutFolders(text: string): string[] {
+  const lines = text.split(/\r?\n/).map((line) => line.trim());
+  return [...new Set(lines.filter((line) => line !== ""))].slice(
+    0,
+    PULL_REQUEST_CHECKOUT_FOLDERS_MAX,
+  );
+}
+
+function PullRequestCheckoutFoldersRow() {
+  const setting = useSearchableSetting();
+  const gt = useGT();
+  const { scope, targets } = useSettingsScope();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const mixed = useScopedSettingsMixed(["pullRequestCheckoutFolders"]);
+  const edited = useRef(false);
+  if (scope.kind === "project" || scope.kind === "checkout") return null;
+  const row = setting("pull-request-checkout-folders");
+  const saved = settings.pullRequestCheckoutFolders.join("\n");
+  const scopeKey = targets.map((target) => target.environmentId).join(",");
+
+  return (
+    <SettingsRow
+      {...row}
+      description={gt`Folders whose Git checkouts agents may open pull requests from, such as ~/.wrg/workspaces. One per line.`}
+      serverScoped
+      settingKeys={["pullRequestCheckoutFolders"]}
+      resetAction={
+        mixed || saved !== "" ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset pull request checkouts to default`}
+            onClick={() => updateSettings({ pullRequestCheckoutFolders: [] })}
+          />
+        ) : null
+      }
+    >
+      <div className="mt-3 max-w-2xl pb-3.5">
+        <Textarea
+          key={`${scopeKey}:${mixed}:${saved}`}
+          aria-label={row.title}
+          autoCapitalize="none"
+          spellCheck={false}
+          rows={3}
+          placeholder={mixed ? gt`Mixed` : undefined}
+          defaultValue={mixed ? "" : saved}
+          onChange={() => {
+            edited.current = true;
+          }}
+          onBlur={(event) => {
+            if (!edited.current) return;
+            edited.current = false;
+            const folders = parseCheckoutFolders(event.target.value);
+            event.target.value = folders.join("\n");
+            if (mixed || event.target.value !== saved)
+              updateSettings({ pullRequestCheckoutFolders: folders });
+          }}
+        />
+      </div>
+    </SettingsRow>
+  );
+}
 
 export function SourceControlWritingSettingsSection() {
   const messages = useMessages();
@@ -483,6 +546,7 @@ export function SourceControlWritingSettingsSection() {
           </SettingsRow>
         </>
       ) : null}
+      <PullRequestCheckoutFoldersRow />
       <AdvancedSettings
         targetIds={[
           setting("follow-change-request-templates").id,

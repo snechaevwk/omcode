@@ -7,7 +7,10 @@ import {
   type ReviewEntry,
   ThreadReviewState,
 } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+
+import { type CheckoutState, textHash } from "./checkout.ts";
 
 /** Reviews per cycle: the first look plus one re-check after the main agent answers. */
 const MAX_ROUNDS = 2;
@@ -43,12 +46,29 @@ const PendingTurn = Schema.Struct({
   attempt: Schema.Number,
 });
 
+const QueuedCheckout = Schema.Struct({
+  path: Schema.String,
+  /** The project its pull request belongs to. */
+  projectId: Schema.String,
+  /**
+   * Its fingerprint when OM Code last published it. Unchanged since, it needs no review: a branch
+   * whose pull request merged still differs from main, and must not be published again.
+   */
+  published: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+});
+export type QueuedCheckout = typeof QueuedCheckout.Type;
+
 /** What the server keeps of a thread besides what clients see. */
 export const ThreadRecord = Schema.Struct({
   state: ThreadReviewState,
   cycle: Schema.NullOr(Cycle),
   /** The checkout fingerprint the last cycle reviewed, so an unchanged turn starts none. */
   reviewedFingerprint: Schema.NullOr(Schema.String),
+  /**
+   * Checkouts the main agent asked a pull request for. Reviewers check them with the thread's
+   * own, and their pull requests open only after the review.
+   */
+  checkouts: Schema.Array(QueuedCheckout).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** Bumps for every turn the server sends, so each command id is new. */
   seq: Schema.Number,
   /** Reviewer turns under way, by review entry id. */
@@ -76,6 +96,81 @@ export const setupReviewers = (
     guard: chosen.find((role) => role.kind === "guard"),
   };
 };
+
+/**
+ * Whether the thread's pull requests wait for a cycle: when it has reviewers, or OM Code
+ * publishes its work. Null when they open right away.
+ */
+export const pullRequestsWait = (
+  record: ThreadRecord,
+  roles: ReadonlyArray<AgentRole>,
+): { readonly reviewers: boolean } | null => {
+  const { findings, guard } = setupReviewers(record, roles);
+  const reviewers = findings.length > 0 || guard !== undefined;
+  return reviewers || record.state.setup.outcome === "pull_request" ? { reviewers } : null;
+};
+
+/** The record with a pull request asked for `checkout`, opened at the end of the next cycle. */
+export const queueCheckout = (
+  record: ThreadRecord,
+  checkout: Pick<QueuedCheckout, "path" | "projectId">,
+): ThreadRecord =>
+  record.checkouts.some((queued) => queued.path === checkout.path)
+    ? record
+    : { ...record, checkouts: [...record.checkouts, { ...checkout, published: null }] };
+
+/** The queued checkouts, each with the fingerprint OM Code just published it at. */
+export const settleCheckouts = (
+  checkouts: ReadonlyArray<QueuedCheckout>,
+  published: ReadonlyArray<{ readonly path: string; readonly fingerprint: string }>,
+): ReadonlyArray<QueuedCheckout> =>
+  checkouts.map((checkout) => {
+    const done = published.find((entry) => entry.path === checkout.path);
+    return done === undefined ? checkout : { ...checkout, published: done.fingerprint };
+  });
+
+/** A checkout a cycle reviews. */
+export interface ReviewedCheckout {
+  readonly state: CheckoutState;
+  readonly projectId: string;
+  /** The checkout the thread runs in. */
+  readonly own: boolean;
+  /** The main agent asked a pull request for it. */
+  readonly queued: boolean;
+  /** For a queued checkout not the thread's own, its fingerprint when OM Code last published it. */
+  readonly published: string | null;
+}
+
+/** The checkouts with changes, leaving out queued ones unchanged since OM Code published them. */
+export const changedCheckouts = (
+  checkouts: ReadonlyArray<ReviewedCheckout>,
+): ReadonlyArray<ReviewedCheckout> =>
+  checkouts.filter(
+    (checkout) =>
+      checkout.state.files.length > 0 && checkout.state.fingerprint !== checkout.published,
+  );
+
+/** One fingerprint for the changed checkouts. A lone checkout keeps its own, as before. */
+export const checkoutsFingerprint = (changed: ReadonlyArray<ReviewedCheckout>): string =>
+  changed.length === 1
+    ? changed[0]!.state.fingerprint
+    : textHash(
+        changed
+          .map((checkout) => `${checkout.state.path}\n${checkout.state.fingerprint}`)
+          .join("\n"),
+      );
+
+/**
+ * The checkouts whose pull requests a cycle opens: every changed one when OM Code publishes the
+ * work, and otherwise only those the main agent asked a pull request for.
+ */
+export const checkoutsToPublish = (
+  record: ThreadRecord,
+  changed: ReadonlyArray<ReviewedCheckout>,
+): ReadonlyArray<ReviewedCheckout> =>
+  record.state.setup.outcome === "pull_request"
+    ? changed
+    : changed.filter((checkout) => checkout.queued);
 
 const phaseAfterFindings = (guard: AgentRole | undefined): CyclePhase =>
   guard === undefined ? "outcome" : "guard";

@@ -95,7 +95,12 @@ const world = (entry: ReviewCase) => {
 };
 
 const prompt = (entry: ReviewCase, checkout: CheckoutState) => {
-  const context = { checkout, request: entry.request, claims: entry.claims, decisionLog: null };
+  const context = {
+    checkouts: [checkout],
+    request: entry.request,
+    claims: entry.claims,
+    decisionLog: null,
+  };
   return entry.expect.role === "critic"
     ? reviewPrompt(critic, context)
     : guardPrompt(guard, { ...context, reviews: [] });
