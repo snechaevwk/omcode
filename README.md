@@ -14,7 +14,7 @@ Upstream syncs are reviewed in PRs into `work`, with OM Code changes preserved o
 
 <!-- fork:end -->
 
-OM Code is a GUI for the coding agents on your machine, with web, desktop, and mobile clients. It works with your existing subscriptions on Claude Code, Codex, Cursor, Grok Build, OpenCode, Google Antigravity, Kiro, and fx.
+OM Code is a GUI for the coding agents on your machine, with web, desktop, and mobile clients. It works with Claude Code, Codex, OpenCode, Grok Build, Google Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, OM Code can control it.
 
 ![OM Code thread view with the project-grouped sidebar](./fork/screenshots/thread-light.png)
 
@@ -70,6 +70,8 @@ Install and authenticate at least one provider first:
 - OpenCode: [OpenCode](https://opencode.ai), then `opencode auth login`
 - Antigravity: enable it in Settings, then use **Install Antigravity** and **Sign in with Google**
 - Kiro: [Kiro CLI](https://kiro.dev/docs/cli/), then `kiro-cli login` ([setup guide](./docs/user/providers-kiro.md))
+- Pi: enable **Settings → Providers → Pi**, then follow the [setup guide](./docs/user/providers-pi.md)
+- Muse Code: enable it in **Settings → Providers** and follow the [setup guide](./docs/user/providers-muse.md)
 - fx: [fx](https://fx.sh), then `fx login` ([setup guide](./docs/user/providers-fx.md))
 
 The repo uses [Vite+](https://viteplus.dev/guide/), so install the global `vp` command (`curl -fsSL https://vite.plus | bash`), then:

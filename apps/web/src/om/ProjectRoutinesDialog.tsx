@@ -31,11 +31,10 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { msg, T, useGT, useMessages, useLocale, Var } from "gt-react";
 import { create } from "zustand";
 
-import { resolveSidebarThreadStatus } from "~/components/Sidebar.logic";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import { ScheduledRelativeLabel } from "~/components/settings/ScheduledRelativeLabel";
 import {
   ScheduledTaskEditorDialog,
-  ScheduledRelativeLabel,
-  ScheduledTaskRunState,
   scheduledTasksListAtom,
 } from "~/components/settings/ScheduledTasksSettings";
 import {
@@ -76,6 +75,7 @@ import { readEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { OM_THREAD_STATE_CLASS_NAME } from "./SidebarProjectGroupHeader";
+import { ScheduledTaskRunState } from "./ScheduledTaskRunState";
 
 interface ProjectRoutinesRequest {
   /** The Settings project key, which scopes both the list and the editor. */
@@ -331,8 +331,7 @@ function RoutineRow({
       );
     }
   };
-  const runState =
-    latestRun === null ? null : omThreadStateOf(resolveSidebarThreadStatus(latestRun));
+  const runState = latestRun === null ? null : omThreadStateOf(resolveThreadListStatus(latestRun));
   // A failed run explains itself in its thread; a failed dispatch only on the task.
   const errorText =
     (runState === "failed" ? latestRun?.runtime?.lastError : null) ?? task.lastRunError;
