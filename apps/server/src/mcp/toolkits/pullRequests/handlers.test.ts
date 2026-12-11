@@ -18,6 +18,7 @@ import {
   type ThreadPullRequestLink,
   type RuntimeMode,
   SourceControlProviderError,
+  type TaskFolder,
   SourceControlProviderKind,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -43,6 +44,7 @@ import * as PullRequestWatchService from "../../../pullRequest/PullRequestWatchS
 import * as PullRequestReviewGuideService from "../../../pullRequest/PullRequestReviewGuideService.ts";
 import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
+import * as TaskFolders from "../../../workspace/TaskFolders.ts";
 import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -95,6 +97,31 @@ function makeProject(
     repositoryIdentity,
     createdAt: "2026-08-01T00:00:00.000Z",
     updatedAt: "2026-08-01T00:00:00.000Z",
+  };
+}
+
+/** Another repository's project, checked out at `workspaceRoot`. */
+function makeServiceProject(
+  workspaceRoot = "/workspace/service",
+  overrides: Partial<OrchestrationProjectShell> = {},
+): OrchestrationProjectShell {
+  return {
+    ...makeProject({
+      canonicalKey: "github.com/acme/service",
+      locator: {
+        source: "git-remote",
+        remoteName: "origin",
+        remoteUrl: "git@github.com:acme/service.git",
+      },
+      provider: SourceControlProviderKind.make("github"),
+      displayName: "acme/service",
+      owner: "acme",
+      name: "service",
+    }),
+    id: ProjectId.make("project-service"),
+    title: "Service",
+    workspaceRoot,
+    ...overrides,
   };
 }
 
@@ -163,6 +190,7 @@ interface HarnessOptions {
   >;
   readonly pullRequests?: Partial<PullRequestService.PullRequestService["Service"]>;
   readonly git?: Partial<GitManager.GitManager["Service"]>;
+  readonly taskFolder?: TaskFolder;
   readonly managedPolicy?: Parameters<typeof ServerSettings.layerTest>[1];
 }
 
@@ -225,6 +253,9 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
         options.pullRequests?.detail?.({ ...reference, allowStale: false }) ??
         Effect.die("pullRequests.detail is not mocked"),
       ...options.git,
+    }),
+    Layer.mock(TaskFolders.TaskFolders)({
+      find: () => Effect.succeed(options.taskFolder ?? null),
     }),
     Layer.succeed(SecureRandom.SecureRandom, testCrypto),
     ServerSettings.layerTest({}, options.managedPolicy),
@@ -1132,6 +1163,34 @@ describe("source control tools", () => {
     }),
   );
 
+  it.effect("does not take a PR opened in another repository on this branch as its own", () =>
+    Effect.gen(function* () {
+      const elsewhere = makeLink(7, {
+        source: "created",
+        headBranch: "tools",
+        repository: "acme/service",
+        url: "https://github.com/acme/service/pull/7",
+      });
+      const only = yield* makeHarness({ thread: { ...makeThread([elsewhere]), branch: "tools" } });
+      const error = yield* only.call("pull_request_read", {}).pipe(Effect.flip);
+      expect(error._tag).toBe("PullRequestBranchHasNoneError");
+
+      const asked: Array<PullRequestRef> = [];
+      const both = yield* makeHarness({
+        thread: {
+          ...makeThread([makeLink(43, { source: "created", headBranch: "tools" }), elsewhere]),
+          branch: "tools",
+        },
+        pullRequests: {
+          detail: (ref) => Effect.sync(() => asked.push(ref)).pipe(Effect.as(detail)),
+          activity: () => Effect.succeed(activity),
+        },
+      });
+      yield* both.call("pull_request_read", {});
+      expect(asked).toMatchObject([{ repository: "t3tools/t3code", number: 43 }]);
+    }),
+  );
+
   it.effect("merges pinned to the head the agent checked", () =>
     Effect.gen(function* () {
       const actions: Array<PullRequestActionInput> = [];
@@ -1513,6 +1572,124 @@ describe("source control tools", () => {
     }),
   );
 
+  describe("pull_request_create in another checkout", () => {
+    const SERVICE_PR = "https://github.com/acme/service/pull/7";
+    const recording = () => {
+      const opened: Array<{ readonly cwd: string; readonly projectId: string }> = [];
+      const git: Pick<GitManager.GitManager["Service"], "createPullRequest"> = {
+        createPullRequest: (input) =>
+          Effect.sync(() => opened.push({ cwd: input.cwd, projectId: input.projectId })).pipe(
+            Effect.as({
+              status: "created" as const,
+              url: SERVICE_PR,
+              number: 7,
+              baseBranch: "main",
+              headBranch: "fix-retry",
+              title: input.title,
+            }),
+          ),
+      };
+      return { opened, git };
+    };
+    const args = (checkout: string) => ({ title: "Fix retry", body: "Fixes it.", checkout });
+    const worktreeThread = { ...makeThread([]), worktreePath: "/workspace/worktree" };
+
+    it.effect("opens it from a project's folder and links it to this thread", () =>
+      Effect.gen(function* () {
+        const { opened, git } = recording();
+        const harness = yield* makeHarness({
+          thread: worktreeThread,
+          projects: [makeProject(), makeServiceProject()],
+          git,
+        });
+        const result = yield* harness.call("pull_request_create", args("/workspace/service/"));
+        expect(result).toMatchObject({ repository: "acme/service", number: 7, created: true });
+        expect(opened).toEqual([{ cwd: "/workspace/service", projectId: "project-service" }]);
+        expect(yield* Ref.get(harness.commands)).toMatchObject([
+          {
+            type: "thread.pull-request.link",
+            threadId: THREAD_ID,
+            repository: "acme/service",
+            number: 7,
+            source: "created",
+          },
+        ]);
+
+        // Naming the thread's own checkout is the same as naming none.
+        yield* harness.call("pull_request_create", args("/workspace/worktree"));
+        expect(opened.at(-1)).toEqual({ cwd: "/workspace/worktree", projectId: PROJECT_ID });
+      }),
+    );
+
+    it.effect("opens it from a project's tracked folder", () =>
+      Effect.gen(function* () {
+        const { opened, git } = recording();
+        const hub = makeServiceProject("/workspace/hub", {
+          id: ProjectId.make("project-hub"),
+          repositoryIdentity: null,
+          trackedFolders: [{ path: "/workspace/hub/service", name: "service" }],
+        });
+        const harness = yield* makeHarness({
+          thread: worktreeThread,
+          projects: [makeProject(), hub],
+          git,
+        });
+        yield* harness.call("pull_request_create", args("/workspace/hub/service"));
+        expect(opened).toEqual([{ cwd: "/workspace/hub/service", projectId: "project-hub" }]);
+      }),
+    );
+
+    it.effect("opens it from a repository in this thread's task folder", () =>
+      Effect.gen(function* () {
+        const { opened, git } = recording();
+        const harness = yield* makeHarness({
+          thread: { ...makeThread([]), worktreePath: "/tasks/fix-retry/project" },
+          taskFolder: {
+            root: "/tasks/fix-retry",
+            projectId: PROJECT_ID,
+            projectRoot: "/workspace/project",
+            anchor: "/workspace/project",
+            projectPath: "/tasks/fix-retry/project",
+            projectIsWorktree: false,
+            repositories: [
+              {
+                repositoryPath: "/workspace/project/service",
+                worktreePath: "/tasks/fix-retry/service",
+                name: "service",
+              },
+            ],
+          },
+          git,
+        });
+        const result = yield* harness.call("pull_request_create", args("/tasks/fix-retry/service"));
+        expect(result).toMatchObject({ repository: "acme/service", number: 7 });
+        expect(opened).toEqual([{ cwd: "/tasks/fix-retry/service", projectId: PROJECT_ID }]);
+        expect(yield* Ref.get(harness.commands)).toMatchObject([
+          { type: "thread.pull-request.link", threadId: THREAD_ID, number: 7 },
+        ]);
+      }),
+    );
+
+    it.effect("pushes nothing from a folder T3 Code does not know", () =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({
+          thread: worktreeThread,
+          projects: [makeProject(), makeServiceProject()],
+          git: { createPullRequest: () => Effect.die("pushed from an unknown folder") },
+        });
+        // A folder inside a known checkout is not that checkout.
+        for (const checkout of ["/home/user/elsewhere", "/workspace/service/src", "service"]) {
+          const error = yield* harness
+            .call("pull_request_create", args(checkout))
+            .pipe(Effect.flip);
+          expect(error).toMatchObject({ _tag: "PullRequestCheckoutUnknownError", checkout });
+          expect(error.message).toContain("t3_project_create");
+        }
+        expect(yield* Ref.get(harness.commands)).toEqual([]);
+      }),
+    );
+  });
+
   describe("pull_request_create and the repository's push hooks", () => {
     const opened = (title: string) => ({
       status: "created" as const,
@@ -1630,6 +1807,37 @@ describe("source control tools", () => {
               message:
                 "Push tools and run this repository's hook file .husky/pre-push (contents digest-1)?",
               requestedSchema: { type: "object", properties: {} },
+            },
+          },
+        });
+      }),
+    );
+
+    it.effect("asks about the hooks of the checkout it pushes from", () =>
+      Effect.gen(function* () {
+        const pushedFrom: Array<string> = [];
+        const git: Pick<GitManager.GitManager["Service"], "createPullRequest"> = {
+          createPullRequest: (input) =>
+            Effect.suspend(() => {
+              pushedFrom.push(input.cwd);
+              return Effect.fail(unapproved("digest-1", ["/workspace/service/.husky/pre-push"]));
+            }),
+        };
+        const harness = yield* makeHarness({
+          thread: lowerThread(),
+          projects: [makeProject(), makeServiceProject()],
+          git,
+        });
+        const client = asClient(true);
+        yield* harness
+          .call("pull_request_create", { ...args, checkout: "/workspace/service" })
+          .pipe(client.provide, Effect.flip);
+        expect(pushedFrom).toEqual(["/workspace/service"]);
+        expect(Ref.getUnsafe(client.request)?.inputRequests).toMatchObject({
+          "push-hooks": {
+            params: {
+              message:
+                "Push tools and run this repository's hook file .husky/pre-push (contents digest-1)?",
             },
           },
         });

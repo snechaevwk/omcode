@@ -132,6 +132,15 @@ export class PullRequestProjectNotFoundError extends Schema.TaggedError<PullRequ
   }
 }
 
+export class PullRequestCheckoutUnknownError extends Schema.TaggedError<PullRequestCheckoutUnknownError>()(
+  "PullRequestCheckoutUnknownError",
+  { checkout: Schema.String },
+) {
+  override get message(): string {
+    return `${this.checkout} is not a checkout T3 Code knows, so nothing was pushed. Pass a repository in this thread's task folder, or a project's folder: add one with t3_project_create, or as a tracked folder with t3_project_update.`;
+  }
+}
+
 export class PullRequestGuideFailedError extends Schema.TaggedError<PullRequestGuideFailedError>()(
   "PullRequestGuideFailedError",
   { detail: Schema.String, cause: Schema.optional(Schema.Defect()) },
@@ -212,6 +221,7 @@ export const PullRequestToolError = Schema.Union([
   PullRequestUnavailableError,
   PullRequestWatchService.PullRequestWatchFromSubagentError,
   PullRequestProjectNotFoundError,
+  PullRequestCheckoutUnknownError,
   PullRequestGuideFailedError,
   PullRequestForgeError,
   PullRequestBranchHasNoneError,
@@ -709,9 +719,15 @@ const UpdateNames = Schema.Array(TrimmedNonEmptyString).check(
 
 const CreatePullRequestTool = Tool.make("pull_request_create", {
   description:
-    "Push this thread's branch, or `head` when you work in another worktree, then open its PR and link it, or return its open PR.",
+    "Push this thread's branch, or `head` when you work in another worktree, then open its PR and link it, or return its open PR. For a repository in another checkout T3 Code knows, pass `checkout`.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
+    checkout: Schema.optional(
+      TrimmedNonEmptyString.annotate({
+        description:
+          "Absolute path of another repository's checkout: one in this thread's task folder, or a project's folder or tracked folder. `head` is a branch of it.",
+      }),
+    ),
     head: Schema.optional(TrimmedNonEmptyString),
     title: TrimmedNonEmptyString,
     body: Schema.String,

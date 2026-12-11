@@ -1618,6 +1618,51 @@ it.effect("the raw arm drops T3's forge tools and text; both arms meet T3's refu
   }).pipe(Effect.provide(FetchHttpClient.layer)),
 );
 
+it.effect("pull_request_create opens a PR in a known checkout and refuses an unknown one", () =>
+  Effect.gen(function* () {
+    const base = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });
+    const world = {
+      ...childCase.setup.world,
+      repo: "acme/handbook",
+      checkouts: { "/home/user/acme/app": { repo: "acme/app", branch: "fix/retry" } },
+    };
+    const setup = { ...childCase.setup, role: "top" as const, priorTurns: [], world };
+    const sample = makeSample({ ...childCase, setup }, base);
+    sample.tools.push({ name: "mcp__t3-code__pull_request_create" });
+    const config = {
+      apiKey: "",
+      model: "claude-sonnet-5-5",
+      effort: "high",
+      maxSteps: 6,
+      shellModel: "claude-haiku-5-5",
+    } as const;
+    const create = (id: string, checkout: string) =>
+      answerToolCall(sample, config, {
+        type: "tool_use",
+        id,
+        name: "mcp__t3-code__pull_request_create",
+        input: { title: "Fix retry", body: "Fixes it.", checkout },
+      });
+    const opened = yield* create("a", "/home/user/acme/app/");
+    assert.isNotTrue(opened.is_error);
+    assert.deepInclude(JSON.parse(String(opened.content)), {
+      repository: "acme/app",
+      number: 1,
+      headBranch: "fix/retry",
+      created: true,
+    });
+    assert.isTrue(sample.linked.has("https://github.com/acme/app/pull/1"));
+    const again = yield* create("b", "/home/user/acme/app");
+    assert.deepInclude(JSON.parse(String(again.content)), { number: 1, created: false });
+    const unknown = yield* create("c", "/home/user/elsewhere");
+    assert.isTrue(unknown.is_error);
+    // The thread's own checkout is no other checkout: its PR is the thread branch's.
+    const own = yield* create("d", base.environment.cwd);
+    assert.deepInclude(JSON.parse(String(own.content)), { repository: "acme/handbook" });
+    assert.include(String(unknown.content), "/home/user/elsewhere is not a checkout T3 Code knows");
+  }).pipe(Effect.provide(FetchHttpClient.layer)),
+);
+
 it.effect("saves a new secret file for each request and tells the shell simulator about it", () =>
   Effect.gen(function* () {
     const base = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });

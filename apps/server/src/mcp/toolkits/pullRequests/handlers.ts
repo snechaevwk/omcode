@@ -18,6 +18,7 @@ import {
   type ThreadPullRequestLink,
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
+import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -56,6 +57,7 @@ import { threadNotFound } from "../../threadAccess.ts";
 import {
   type ListThreadPullRequestsResult,
   PullRequestBranchHasNoneError,
+  PullRequestCheckoutUnknownError,
   PullRequestCursorInvalidError,
   PullRequestForgeError,
   PullRequestNothingToDoError,
@@ -253,26 +255,30 @@ export function listThreadPullRequests(
   };
 }
 
+// Match the guide service's host-level repository key, including Azure DevOps org/project/_git/repo.
+function ownsPullRequest(
+  project: OrchestrationProjectShell,
+  target: { readonly host: string; readonly repository: string },
+): boolean {
+  const own = pullRequestSyncKey(
+    { projectId: project.id, host: target.host, repository: target.repository, number: 1 },
+    project.repositoryIdentity ?? undefined,
+  );
+  return (
+    own !== null &&
+    ownPullRequestRepositories(project.repositoryIdentity).some(
+      ({ key }) => own.host === key.host && own.repository === key.repository,
+    )
+  );
+}
+
 function projectForPullRequest(
   projects: ReadonlyArray<OrchestrationProjectShell>,
   target: { readonly host: string; readonly repository: string },
   preferred: OrchestrationProjectShell | undefined,
 ): OrchestrationProjectShell | undefined {
-  // Match the guide service's host-level repository key, including Azure DevOps org/project/_git/repo.
-  const matches = (project: OrchestrationProjectShell) => {
-    const own = pullRequestSyncKey(
-      { projectId: project.id, host: target.host, repository: target.repository, number: 1 },
-      project.repositoryIdentity ?? undefined,
-    );
-    return (
-      own !== null &&
-      ownPullRequestRepositories(project.repositoryIdentity).some(
-        ({ key }) => own.host === key.host && own.repository === key.repository,
-      )
-    );
-  };
-  if (preferred !== undefined && matches(preferred)) return preferred;
-  return projects.find(matches);
+  if (preferred !== undefined && ownsPullRequest(preferred, target)) return preferred;
+  return projects.find((project) => ownsPullRequest(project, target));
 }
 
 const isPushHooksUnapproved = Schema.is(GitManager.GitPushHooksUnapprovedError);
@@ -378,6 +384,7 @@ const make = Effect.gen(function* () {
   const git = yield* GitManager.GitManager;
 
   const projects = yield* ProjectService.ProjectService;
+  const taskFolders = yield* TaskFolders.TaskFolders;
   const random = yield* SecureRandom.SecureRandom;
   // The administrator's limit, fixed for the server's life as it is where turns start.
   const maxRuntimeMode = (yield* ServerSettings.ServerSettingsService).managedPolicy?.limits
@@ -639,12 +646,14 @@ const make = Effect.gen(function* () {
       return yield* new PullRequestProjectNotFoundError({ repository: input.repository ?? "" });
     }
     // Status sync sets branchPullRequest later, so a PR this thread just opened counts too,
-    // unless it is another branch's.
+    // unless it is another branch's. A task folder's repositories share the branch's name, so
+    // one opened in another repository is not this branch's either.
     const opened =
       thread.branchPullRequest === null || thread.branchPullRequest === undefined
         ? threadPullRequestsOf(thread).findLast(
             (link) =>
               link.source === "created" &&
+              ownsPullRequest(project, normalizeThreadPullRequestKey(link)) &&
               (link.snapshot === null || link.snapshot.headBranch === thread.branch),
           )
         : undefined;
@@ -673,6 +682,49 @@ const make = Effect.gen(function* () {
       if (summary.headBranch !== thread.branch) return yield* new PullRequestBranchHasNoneError();
     }
     return { thread, project, target, ref };
+  });
+
+  /**
+   * Where a PR is opened from, and the project it belongs to. Only checkouts T3 Code already
+   * knows are taken, so the tool never pushes from a folder named by the agent alone.
+   */
+  const knownCheckout = Effect.fn("PullRequestsToolkit.knownCheckout")(function* (
+    thread: OrchestrationV2ThreadShell,
+    project: OrchestrationProjectShell,
+    requested: string | undefined,
+  ) {
+    const own = { cwd: thread.worktreePath ?? project.workspaceRoot, projectId: project.id };
+    if (requested === undefined) return own;
+    const wanted = normalizeProjectPathForComparison(requested);
+    const isWanted = (candidate: string) => normalizeProjectPathForComparison(candidate) === wanted;
+    if (isWanted(own.cwd)) return own;
+    const taskFolder =
+      thread.worktreePath === null
+        ? null
+        : yield* taskFolders.find(thread.worktreePath).pipe(
+            Effect.mapError(
+              (cause) =>
+                new PullRequestForgeError({
+                  detail: "Could not read this thread's task folder.",
+                  cause,
+                }),
+            ),
+          );
+    const repository = taskFolder?.repositories.find((entry) => isWanted(entry.worktreePath));
+    if (taskFolder !== null && repository !== undefined) {
+      return { cwd: repository.worktreePath, projectId: taskFolder.projectId };
+    }
+    const known = yield* projects
+      .listShells()
+      .pipe(Effect.mapError((cause) => new PullRequestForgeError({ cause })));
+    for (const candidate of known) {
+      const folder = [
+        candidate.workspaceRoot,
+        ...(candidate.trackedFolders ?? []).map((tracked) => tracked.path),
+      ].find(isWanted);
+      if (folder !== undefined) return { cwd: folder, projectId: candidate.id };
+    }
+    return yield* new PullRequestCheckoutUnknownError({ checkout: requested });
   });
 
   const identityOf = (target: ResolvedTarget) => ({
@@ -1185,7 +1237,7 @@ const make = Effect.gen(function* () {
         if (project === undefined) {
           return yield* new PullRequestProjectNotFoundError({ repository: "" });
         }
-        const cwd = thread.worktreePath ?? project.workspaceRoot;
+        const { cwd, projectId } = yield* knownCheckout(thread, project, input.checkout);
         const create = (
           pushHooks?: Parameters<
             GitManager.GitManager["Service"]["createPullRequest"]
@@ -1195,7 +1247,7 @@ const make = Effect.gen(function* () {
             .createPullRequest({
               cwd,
               headBranch: input.head,
-              projectId: project.id,
+              projectId,
               title: input.title,
               body: input.body,
               baseBranch: input.base,
