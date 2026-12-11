@@ -5797,6 +5797,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       yield* watch("start");
 
       let state: PullRequestDetail["state"] = "closed";
+      const following = yield* Deferred.make<void>();
       const host = Layer.mergeAll(
         NodeServices.layer,
         NodeCrypto.layer,
@@ -5819,6 +5820,11 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
               reviewThreads: [],
               commits: [],
             }),
+          watchFingerprint: () => Effect.succeed(null),
+          changes: () =>
+            Stream.fromEffectDrain(Deferred.succeed(following, undefined)).pipe(
+              Stream.concat(Stream.never),
+            ),
         }),
       );
       const summaries = Effect.map(
@@ -5837,13 +5843,14 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       // Reopening does not restart the watch; the agent was told to watch again.
       state = "open";
       yield* watch("again");
-      yield* TestClock.adjust("10 minutes");
-      yield* reactor.sweep;
+      yield* reactor.start();
+      yield* Deferred.await(following);
       assert.isTrue(yield* watching);
       assert.deepEqual(yield* summaries, ["#16: closed, stopped watching"]);
 
-      // The link's own sync can see the merge before the watch reads it.
-      state = "merged";
+      // The link sync sees the merge first; the watch's host reader still returns open.
+      const eventSink = yield* EventSink.EventSinkV2;
+      const afterSequence = yield* orchestrator.getThreadEventSequence(threadId);
       yield* orchestrator.dispatch({
         type: "thread.pull-request-link.sync",
         commandId: CommandId.make("pr-watch-reopened-synced"),
@@ -5861,9 +5868,20 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         },
         stack: null,
       });
-      yield* TestClock.adjust("10 minutes");
+      yield* eventSink
+        .stream({ threadId, afterSequence, eventType: "thread.pull-request-link-updated" })
+        .pipe(
+          Stream.filter(
+            ({ event }) =>
+              event.type === "thread.pull-request-link-updated" &&
+              event.payload.number === key.number &&
+              event.payload.snapshot?.state === "merged" &&
+              event.payload.watch === undefined,
+          ),
+          Stream.runHead,
+        );
       yield* reactor.sweep;
-      assert.deepEqual(yield* summaries, [
+      assert.sameMembers(yield* summaries, [
         "#16: closed, stopped watching",
         "#16: merged, stopped watching",
       ]);

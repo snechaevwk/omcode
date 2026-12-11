@@ -895,6 +895,30 @@ export const make = Effect.gen(function* () {
       Effect.withSpan("PullRequestWatchReactor.readOnChange"),
     );
 
+  const endSyncedMerges = Effect.fn("PullRequestWatchReactor.endSyncedMerges")(
+    function* (threadId: ThreadId) {
+      held = [];
+      const [thread] = yield* projections.getThreadsWithPullRequests(threadId);
+      if (thread === undefined || thread.handoff?.state === "departing") return;
+      for (const link of visibleThreadPullRequests(thread.pullRequests ?? [])) {
+        if (link.watch === undefined || link.snapshot?.state !== "merged") continue;
+        const target = { thread, link, watch: link.watch };
+        if (endsWithoutRead(target) !== undefined) continue;
+        yield* finished(
+          `${thread.projectId} ${threadPullRequestKeyOf(link)}`,
+          target,
+          link.snapshot,
+        );
+      }
+      yield* sendHeld;
+    },
+    passes.withPermit,
+    (effect, threadId) =>
+      effect.pipe(
+        Effect.catchCause(logFailure("pull request watch merge sync failed", { threadId })),
+      ),
+  );
+
   // A full read, since an unchanged fingerprint or snapshot would otherwise skip the detail.
   const readThreadWatches = (threadId: ThreadId) =>
     projections.getThreadsWithPullRequests(threadId).pipe(
@@ -989,6 +1013,14 @@ export const make = Effect.gen(function* () {
     // sweep would otherwise be taken as old news and never wake the thread.
     yield* forkParked(
       Stream.runForEach(engine.streamDomainEvents, (event) => {
+        if (
+          event.type === "thread.pull-request-link-updated" &&
+          event.payload.watch !== undefined &&
+          event.payload.snapshot?.state === "merged"
+        ) {
+          // The link sync has confirmed the merge; no need to wait for another host read.
+          return endSyncedMerges(event.threadId);
+        }
         if (event.type !== "thread.pull-request-synced") return Effect.void;
         const unread = visibleThreadPullRequests(event.payload.pullRequests ?? []).flatMap((link) =>
           link.watch === undefined || lives.has(lifeKeyOf(event.threadId, link, link.watch))
