@@ -14,7 +14,7 @@ Upstream syncs are reviewed in PRs into `work`, with OM Code changes preserved o
 
 <!-- fork:end -->
 
-OM Code is a GUI for the coding agents on your machine, with web, desktop, and mobile clients. It works with your existing subscriptions on Claude Code, Codex, Cursor, Grok Build, OpenCode, Google Antigravity, Kiro, and fx.
+OM Code is a GUI for the coding agents on your machine, with web, desktop, and mobile clients. It works with Claude Code, Codex, OpenCode, Grok Build, Google Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, OM Code can control it.
 
 ![OM Code thread view with the project-grouped sidebar](./fork/screenshots/thread-light.png)
 
