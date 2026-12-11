@@ -234,6 +234,9 @@ describe("agent role prompts", () => {
     expect(text).toContain("hand them to subagents");
     expect(text).toContain("docs/decisions/<branch>.md");
     expect(text).toContain("Do not commit, push or open a pull request");
+    expect(text).toContain(
+      "pull_request_create, passing the checkout's absolute path as `checkout`",
+    );
     expect(text).toContain("wakes you on new comments");
     expect(text).toContain("no attribution or Co-Authored-By lines");
     const summary = leadInstructions({
