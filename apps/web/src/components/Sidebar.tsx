@@ -259,7 +259,7 @@ import {
 import {
   SidebarProjectGroupHeader,
   SidebarProjectRoutinesToggle,
-  SidebarProjectSettledToggle,
+  SidebarProjectSectionToggle,
 } from "~/om/SidebarProjectGroupHeader";
 import { openProjectRoutines } from "~/om/ProjectRoutinesDialog";
 import { useProjectGroupCommands } from "./settings/useProjectGroupCommands";
@@ -4401,19 +4401,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   className="list-none"
                                   data-thread-selection-safe
                                 >
-                                  <CollapsibleSectionHeader
+                                  <SidebarProjectSectionToggle
                                     data-sidebar-row={section.snoozedRow}
                                     data-sidebar-parent={sidebarFolderRowId(section.groupKey)}
                                     expanded={section.snoozedExpanded}
                                     onClick={() => toggleProjectSnoozed(section.groupKey)}
-                                    accessory={
-                                      <span className="font-normal tabular-nums">
-                                        {section.snoozed.length}
-                                      </span>
-                                    }
+                                    count={section.snoozed.length}
                                   >
                                     {gt({ context: "sidebar section" })`Snoozed`}
-                                  </CollapsibleSectionHeader>
+                                  </SidebarProjectSectionToggle>
                                 </li>,
                               );
                               for (const thread of section.visibleSnoozedThreads)
@@ -4423,13 +4419,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }
                             if (!section.collapsed && section.settled.length > 0)
                               children.push(
-                                <SidebarProjectSettledToggle
-                                  key={`om-settled:${section.groupKey}`}
-                                  groupKey={section.groupKey}
-                                  count={section.settled.length}
-                                  expanded={section.settledExpanded}
-                                  onToggle={omToggleSettledExpanded}
-                                />,
+                                <li key={`om-settled:${section.groupKey}`} className="list-none">
+                                  <SidebarProjectSectionToggle
+                                    count={section.settled.length}
+                                    expanded={section.settledExpanded}
+                                    onClick={() => omToggleSettledExpanded(section.groupKey)}
+                                  >
+                                    <T>Settled</T>
+                                  </SidebarProjectSectionToggle>
+                                </li>,
                               );
                             if (section.settledExpanded)
                               for (const thread of section.settled)
