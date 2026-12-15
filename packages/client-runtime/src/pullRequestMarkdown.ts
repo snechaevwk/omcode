@@ -135,6 +135,8 @@ function codeSpanEnd(text: string, start: number): number {
 const CODE_SPAN_MAX_LINES = 16;
 // Only spaces and tabs make a Markdown blank line; a no-break space is paragraph text.
 const BLANK_LINE_PATTERN = /^[ \t]*\r?$/u;
+// An HTML tag, comment or autolink with a backtick before its `>`.
+const TAG_WITH_BACKTICK_PATTERN = /<[A-Za-z/!?][^<>`]*`[^<>]*>/u;
 
 /**
  * Whether a backtick run on an earlier line of `lines[index]`'s paragraph closes after that line
@@ -147,6 +149,14 @@ function mayStartInCodeSpan(lines: ReadonlyArray<string>, first: number, index: 
   while (start > earliest && !BLANK_LINE_PATTERN.test(lines[start - 1]!)) start -= 1;
   const before = lines.slice(start, index).join("\n");
   if (!before.includes("`")) return false;
+  // Raw HTML, autolinks and link destinations or titles consume their backticks, which the
+  // pairing below cannot see, so a backtick inside one is left to the parse.
+  if (TAG_WITH_BACKTICK_PATTERN.test(before)) return true;
+  const destination = markdownLinkDestinationScanner(before);
+  for (let at = before.indexOf("]("); at >= 0; at = before.indexOf("](", at + 2)) {
+    const link = destination(at + 1);
+    if (link !== null && before.slice(at + 1, link.end).includes("`")) return true;
+  }
   let end = index + 1;
   const latest = Math.min(lines.length, end + CODE_SPAN_MAX_LINES);
   while (end < latest && !BLANK_LINE_PATTERN.test(lines[end]!)) end += 1;
@@ -481,31 +491,27 @@ function splitBodyAt(body: string, baseOffset: number): ReadonlyArray<PullReques
         }
       }
     }
-    // ```` ```npm test``` ```` is a code span, not an opener that would flip every later fence.
-    // A span that runs past this line is left an opener, so its lines stay out of media.
-    const isInlineCode =
-      openFence === null &&
-      fenceMatch?.[1]![0] === "`" &&
-      (fenceMatch[2]!.match(/`+/gu) ?? []).some((run) => run.length === fenceMatch[1]!.length);
-    // A backtick fence's info string cannot hold a backtick; on a list marker that is item text.
-    const isListText =
-      openFence === null &&
-      fenceMatch?.[1]![0] === "`" &&
-      fenceMatch[2]!.includes("`") &&
-      LIST_ITEM_PATTERN.test(line);
-    if (fenceMatch !== null && !isInlineCode && !isListText) {
+    // A backtick fence's info string cannot hold a backtick, so ```` ```npm test``` ```` is text,
+    // not an opener that would flip every later fence. Media in a span it opens is kept below.
+    const isText =
+      openFence === null && fenceMatch?.[1]![0] === "`" && fenceMatch[2]!.includes("`");
+    if (fenceMatch !== null && !isText) {
       const fence = fenceMatch[1]!;
       // A fence closes only on the same marker, at least as long as the one that opened it,
       // and with nothing after it: `~~~` cannot end a ``` block, and ```` ```ts ```` is an
-      // info string opening a nested fence, not a close. Under a fence opened at the margin, an
-      // indented-code line is content too: a tab-indented ``` there is part of the example.
+      // info string opening a nested fence, not a close. Under a top-level fence, an indented-code
+      // line is content too: a tab-indented ``` there is part of the example.
       const closes =
         openFence !== null &&
         fence[0] === openFence.marker[0] &&
         fence.length >= openFence.marker.length &&
         fenceMatch[2]!.trim().length === 0 &&
         !LIST_ITEM_PATTERN.test(line) &&
-        !(openFence.flushLeft && INDENTED_CODE_PATTERN.test(line)) &&
+        !(
+          INDENTED_CODE_PATTERN.test(line) &&
+          (openFence.flushLeft ||
+            (flowLine ??= markdownFlowLineLookup(body))(index + 1) === "indented-code")
+        ) &&
         // A closer may sit at most three columns past its list item's content.
         !(openFence.itemIndent > 0 && indentColumns(line) > openFence.itemIndent + 3);
       if (openFence === null) {

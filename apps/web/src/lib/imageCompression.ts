@@ -3,9 +3,14 @@ import {
   fitImageAttachmentSize,
   IMAGE_ATTACHMENT_MAX_EDGE,
 } from "@t3tools/client-runtime/image-attachment-size";
+import {
+  IMAGE_DIMENSIONS_HEADER_BYTES,
+  readImageDimensions,
+} from "@t3tools/shared/imageDimensions";
 import { msg } from "gt-react";
 
 import { m } from "../i18n/messages";
+import { loadHeicDecoder } from "./heicDecoder";
 import {
   createCanvas,
   type EncodeCanvas,
@@ -510,6 +515,18 @@ async function fitImageFileToMaxEdge(
   }
 }
 
+async function isDecodableImage(file: File): Promise<boolean> {
+  try {
+    const header = new Uint8Array(await file.slice(0, IMAGE_DIMENSIONS_HEADER_BYTES).arrayBuffer());
+    if (readImageDimensions(header) || typeof createImageBitmap !== "function") return true;
+    // Metadata can push a valid JPEG's dimensions past the header window, so decode before rejecting.
+    (await createImageBitmap(file)).close();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function compressImageToByteLimit(
   file: File,
   maxBytes: number,
@@ -521,7 +538,9 @@ export async function compressImageToByteLimit(
     return { ok: true, file: fitted.file, recompressed: true, imageSize: fitted.imageSize };
   }
   if (!fitted && file.size <= maxBytes) {
-    return { ok: true, file, recompressed: false };
+    return (await isDecodableImage(file))
+      ? { ok: true, file, recompressed: false }
+      : { ok: false, reason: "unreadable" };
   }
   if ((options?.sourceSizeBytes ?? file.size) > MAX_COMPRESSIBLE_SOURCE_BYTES) {
     return { ok: false, reason: "too-large" };
@@ -602,7 +621,7 @@ async function convertHeicImage(
         : undefined;
     const decodedNatively = bitmap !== undefined;
     if (!bitmap) {
-      const { heicTo } = await import("heic-to/csp");
+      const { heicTo } = await loadHeicDecoder();
       bitmap = await heicTo({ blob: file, type: "bitmap" });
     }
     const imageSize = fitImageAttachmentSize(bitmap) ?? {

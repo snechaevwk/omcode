@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // An eval script, not server code: it builds checkouts in temp folders and shells out to git.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- this eval builds isolated checkouts and shells out to Git.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

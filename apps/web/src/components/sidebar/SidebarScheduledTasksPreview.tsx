@@ -4,7 +4,8 @@ import { AsyncResult } from "effect/reactivity";
 
 import { environmentIdsKey } from "../../state/environmentAtomList";
 import { useConnectedEnvironmentIds } from "../../state/environments";
-import { ScheduledTaskRunState, scheduledTasksListAtom } from "../settings/ScheduledTasksSettings";
+import { scheduledTasksListAtom } from "../settings/ScheduledTasksSettings";
+import { ScheduledTaskRunState } from "~/om/ScheduledTaskRunState";
 import { scheduleLabel } from "../settings/scheduledTasksSettings.logic";
 import { useClientSettings } from "../../hooks/useSettings";
 import { T, useGT, useLocale, useMessages } from "gt-react";

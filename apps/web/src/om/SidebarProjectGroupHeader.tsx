@@ -87,7 +87,7 @@ export const SidebarProjectGroupHeader = memo(function SidebarProjectGroupHeader
               )}
             />
             {props.project ? (
-              <ProjectFavicon project={props.project} className="size-3.5 shrink-0" />
+              <ProjectFavicon project={props.project} className="size-3.5 shrink-0" defer />
             ) : null}
             <span className="min-w-0 flex-1 truncate font-semibold uppercase tracking-wide">
               {props.label}
