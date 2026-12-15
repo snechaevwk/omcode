@@ -364,7 +364,9 @@ describe("agent role prompts", () => {
     expect(summary).not.toContain("wakes you on new comments");
   });
 
-  it("escapes table cells in the pull request notes", () => {
+  it("uses the full review instead of excerpting overlong Guard evidence", () => {
+    const supportingDetail =
+      " Tested installs with the old and new config, tested an interrupted retry after the first write, checked that an unsuccessful patch preserved the draft, and confirmed the button re-enabled only after a new hold was shown.";
     const entry: ReviewEntry = {
       id: "1:1:guard",
       roleId: "guard",
@@ -378,14 +380,35 @@ describe("agent role prompts", () => {
       summary: "",
       findings: [],
       requirements: [],
-      ratings: ratings({ security: "medium" }).map((r) => ({ ...r, evidence: "a | b\nc" })),
+      ratings: [
+        { area: "production_impact", risk: "medium", evidence: "oversized ".repeat(7_000) },
+        { area: "security", risk: "medium", evidence: "Checked `a | b`.\nNo access change." },
+        {
+          area: "verification",
+          risk: "medium",
+          evidence: `Targeted checks passed, e.g. Vitest and the type checker.${supportingDetail}`,
+        },
+        {
+          area: "docs_clarity",
+          risk: "high",
+          evidence: `1. Vitest and the type checker passed. 2.${supportingDetail}`,
+        },
+        {
+          area: "alignment",
+          risk: "low",
+          evidence: `The check printed \`Passed. Next check pending\` before exiting.${supportingDetail}`,
+        },
+      ],
       responses: [],
       startedAt: AT,
       endedAt: AT,
     };
     const notes = pullRequestNotes({ reviews: [entry], decisionLog: "docs/decisions/x.md" });
-    expect(notes).toContain("| Security | medium | a \\| b c |");
-    expect(notes).toContain("| Production impact | unknown |  |");
+    expect(notes).toContain("| Security | medium | Checked `a \\| b`. No access change. |");
+    expect(notes).toContain("| Production impact | medium | See the Guard review for evidence. |");
+    expect(notes).toContain("| Verification | medium | See the Guard review for evidence. |");
+    expect(notes).toContain("| Docs and clarity | high | See the Guard review for evidence. |");
+    expect(notes).toContain("| Alignment | low | See the Guard review for evidence. |");
     expect(notes).toContain("**Decision log:** `docs/decisions/x.md`");
   });
 
