@@ -52,7 +52,7 @@ One main agent does the work. Per thread, you can add:
 
 Pick these under a new thread's headline, or in a running thread's details panel. A small chip carries the setup to the agent, so your message stays as you typed it.
 
-The panel above the composer names the agents that reviewed the changes, separately from the pull request link. Expand it to see their verdicts, the Guard's ratings, and how the main agent responded.
+The panel above the composer shows each reviewer's latest verdict, separately from the pull request link. Expand it to see the findings, the Guard's ratings, and how the main agent responded.
 
 To check again, expand the panel and select **Run agent review**, or **Review and open pull request** if both steps are enabled. Rerunning the review can publish a PR the agent has already requested, even with the pull request step off.
 

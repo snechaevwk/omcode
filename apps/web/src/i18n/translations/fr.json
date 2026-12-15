@@ -23454,7 +23454,6 @@
   "b8d308d4ff06b76a": "Livrer avec remarques",
   "ec80d79560d90400": "Impossible de mettre à jour les étapes du fil",
   "2b05093a9740dcc8": "Impossible de demander des corrections",
-  "c9ecb5fd9b4048b6": ["Modifications examinées par ", ["reviewers"]],
   "474e8b17d2fe4ac4": "Revues par des agents",
   "6bdb8bf23c69e3e1": "L’agent principal corrige les constats",
   "cda9944e0894f446": "Préparation de la pull request",

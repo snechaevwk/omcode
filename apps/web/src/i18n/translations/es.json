@@ -23341,7 +23341,6 @@
   "b8d308d4ff06b76a": "Publicar con notas",
   "ec80d79560d90400": "No se pudieron actualizar los pasos del hilo",
   "2b05093a9740dcc8": "No se pudieron solicitar las correcciones",
-  "c9ecb5fd9b4048b6": ["Cambios revisados por ", ["reviewers"]],
   "474e8b17d2fe4ac4": "Revisiones de agentes",
   "6bdb8bf23c69e3e1": "El agente principal está corrigiendo los hallazgos",
   "cda9944e0894f446": "Preparando el pull request",

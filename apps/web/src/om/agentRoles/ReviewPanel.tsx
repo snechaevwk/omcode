@@ -19,7 +19,7 @@ import {
   type ReviewSeverity,
   type ThreadReviewState,
 } from "@t3tools/contracts";
-import { type Msg, msg, T, useGT, useLocale, useMessages } from "gt-react";
+import { type Msg, msg, T, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon, ExternalLinkIcon, ShieldCheckIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
@@ -278,11 +278,7 @@ function Panel({
             </>
           ) : null}
         </span>
-        <ReviewerSummary
-          reviews={state.reviews}
-          cycle={state.cycle}
-          idle={state.status === "idle"}
-        />
+        <ReviewerSummary reviews={state.reviews} cycle={state.cycle} />
       </button>
       {state.status === "waiting" || state.pullRequest !== null || state.detail !== null ? (
         <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2">
@@ -397,40 +393,28 @@ function Panel({
 function ReviewerSummary({
   reviews,
   cycle,
-  idle,
 }: {
   readonly reviews: readonly ReviewEntry[];
   readonly cycle: number;
-  readonly idle: boolean;
 }) {
-  const gt = useGT();
-  const locale = useLocale();
   const verdictLabel = useVerdictLabel();
   const current = reviews.filter((entry) => entry.cycle === cycle);
   // The latest look of each reviewer this cycle, in the order they first reviewed.
   const latest = [...new Map(current.map((entry) => [entry.roleId, entry])).values()];
   if (latest.length === 0) return null;
-  const completed = idle ? latest.filter((entry) => entry.status === "done") : [];
-  const reviewers =
-    completed.length > 0
-      ? new Intl.ListFormat(locale).format(completed.map((entry) => entry.roleName))
-      : null;
   return (
     <span className="col-start-3 col-end-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs wrap-anywhere text-muted-foreground">
-      {reviewers !== null ? <span>{gt`Changes reviewed by ${{ reviewers }}`}</span> : null}
-      {latest
-        .filter((entry) => reviewers === null || entry.status !== "done")
-        .map((entry) => (
-          <span key={entry.roleId} className="flex min-w-0 items-center gap-1">
-            {entry.status === "running" ? <Spinner size="xs" /> : null}
-            <span>
-              {entry.roleName}:{" "}
-              <span className={entry.verdict === null ? undefined : VERDICT_CLASS[entry.verdict]}>
-                {verdictLabel(entry)}
-              </span>
+      {latest.map((entry) => (
+        <span key={entry.roleId} className="flex min-w-0 items-center gap-1">
+          {entry.status === "running" ? <Spinner size="xs" /> : null}
+          <span>
+            {entry.roleName}:{" "}
+            <span className={entry.verdict === null ? undefined : VERDICT_CLASS[entry.verdict]}>
+              {verdictLabel(entry)}
             </span>
           </span>
-        ))}
+        </span>
+      ))}
     </span>
   );
 }
