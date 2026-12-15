@@ -2246,9 +2246,9 @@ export default function ChatView(props: ChatViewProps) {
     scheduleComposerFocusStable();
   };
   const insertArtifactTemplateStable = useStableCallback(insertArtifactTemplate);
-  const sendAppMessage = async (text: string) => {
+  const sendThreadMessage = async (text: string) => {
     if (!isServerThread || activeThreadId === null) {
-      throw new Error(gt`Messages from apps need a started thread.`);
+      throw new Error(gt`Open a thread before sending a message.`);
     }
     const result = await startThreadTurn({
       environmentId,
@@ -2262,10 +2262,10 @@ export default function ChatView(props: ChatViewProps) {
     });
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
-      throw error instanceof Error ? error : new Error(gt`Could not send the app's message.`);
+      throw error instanceof Error ? error : new Error(gt`Could not send the message.`);
     }
   };
-  const sendAppMessageStable = useStableCallback(sendAppMessage);
+  const sendThreadMessageStable = useStableCallback(sendThreadMessage);
   const queuedRunsControlRef = useRef<QueuedRunsControlHandle>(null);
   const steerNextQueuedMessage = (repeat = false) =>
     routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(repeat) === true;
@@ -4169,7 +4169,7 @@ export default function ChatView(props: ChatViewProps) {
                   availableRevertTurnCounts={availableRevertTurnCounts}
                   onRevertToTurnCount={onRevertTimelineTurnStable}
                   onUseArtifactTemplate={insertArtifactTemplateStable}
-                  onSendAppMessage={sendAppMessageStable}
+                  onSendAppMessage={sendThreadMessageStable}
                   isRevertingCheckpoint={isRevertingCheckpoint}
                   onImageExpand={onExpandTimelineImageStable}
                   onFileOpen={openFileAttachmentStable}
@@ -4267,6 +4267,15 @@ export default function ChatView(props: ChatViewProps) {
                       <ReviewPanel
                         environmentId={activeThread.environmentId}
                         threadId={activeThread.id}
+                        onSendFixRequest={
+                          canOperateThread &&
+                          !queuedRunEdit.isEditing &&
+                          !queuedRunEdit.isSaving &&
+                          activePendingApproval === null &&
+                          pendingUserInputs.length === 0
+                            ? sendThreadMessageStable
+                            : undefined
+                        }
                       />
                     ) : null}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
