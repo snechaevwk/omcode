@@ -12,7 +12,7 @@ import {
   ListTreeIcon,
   SquarePenIcon,
 } from "lucide-react";
-import { memo, useRef } from "react";
+import { memo, useRef, type ComponentProps, type ReactNode } from "react";
 import { T, useGT } from "gt-react";
 
 import { ProjectFavicon, type ProjectFaviconProject } from "~/components/ProjectFavicon";
@@ -206,34 +206,39 @@ function ProjectRenameField(props: { label: string; onEnd: (title: string | null
   );
 }
 
-/** Row under a project's active threads that shows or hides its settled ones. */
-export const SidebarProjectSettledToggle = memo(function SidebarProjectSettledToggle(props: {
-  groupKey: string;
-  count: number;
+export function SidebarProjectSectionToggle({
+  children,
+  className,
+  count,
+  countLabel,
+  expanded,
+  ...buttonProps
+}: Omit<ComponentProps<"button">, "type" | "aria-expanded"> & {
+  count: ReactNode;
+  countLabel?: string;
   expanded: boolean;
-  onToggle: (groupKey: string) => void;
 }) {
-  const { groupKey, onToggle } = props;
   return (
-    <li className="list-none">
-      <button
-        type="button"
-        aria-expanded={props.expanded}
-        onClick={() => onToggle(groupKey)}
-        className="flex h-6 w-full cursor-pointer items-center gap-1.5 rounded-sm px-1.5 text-left text-2xs text-sidebar-muted-foreground outline-hidden hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      >
-        <ChevronRightIcon
-          aria-hidden
-          className={cn("size-3 shrink-0 transition-transform", props.expanded && "rotate-90")}
-        />
-        <span className="min-w-0 flex-1 truncate">
-          <T>Settled</T>
-        </span>
-        <span className="shrink-0 font-mono tabular-nums">{props.count}</span>
-      </button>
-    </li>
+    <button
+      {...buttonProps}
+      type="button"
+      aria-expanded={expanded}
+      className={cn(
+        "flex h-6 w-full cursor-pointer items-center gap-1.5 rounded-sm px-1.5 text-left text-2xs text-sidebar-muted-foreground outline-hidden hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        className,
+      )}
+    >
+      <ChevronRightIcon
+        aria-hidden
+        className={cn("size-3 shrink-0 transition-transform", expanded && "rotate-90")}
+      />
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      <span className="shrink-0 font-mono tabular-nums" aria-label={countLabel}>
+        {count}
+      </span>
+    </button>
   );
-});
+}
 
 /** Row that shows or hides the threads this project's routines started: active runs / all runs. */
 export const SidebarProjectRoutinesToggle = memo(function SidebarProjectRoutinesToggle(props: {
@@ -248,32 +253,25 @@ export const SidebarProjectRoutinesToggle = memo(function SidebarProjectRoutines
   const { groupKey, onToggle, onManage } = props;
   return (
     <li className="group/routines relative list-none">
-      <button
-        type="button"
-        aria-expanded={props.expanded}
+      <SidebarProjectSectionToggle
+        expanded={props.expanded}
         onClick={() => onToggle(groupKey, !props.expanded)}
-        className="flex h-6 w-full cursor-pointer items-center gap-1.5 rounded-sm px-1.5 text-left text-2xs text-sidebar-muted-foreground outline-hidden hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover/routines:pr-8 pointer-coarse:pr-8"
+        className="group-hover/routines:pr-8 pointer-coarse:pr-8"
+        countLabel={gt`${{ activeCount: props.activeCount }} active of ${{ totalCount: props.totalCount }} runs`}
+        count={
+          <>
+            {props.activeCount > 0 ? (
+              <>
+                <span className="text-sidebar-foreground">{props.activeCount}</span>
+                <span className="text-sidebar-muted-foreground/60">/</span>
+              </>
+            ) : null}
+            {props.totalCount}
+          </>
+        }
       >
-        <ChevronRightIcon
-          aria-hidden
-          className={cn("size-3 shrink-0 transition-transform", props.expanded && "rotate-90")}
-        />
-        <span className="min-w-0 flex-1 truncate">
-          <T>Routines</T>
-        </span>
-        <span
-          className="shrink-0 font-mono tabular-nums"
-          aria-label={gt`${{ activeCount: props.activeCount }} active of ${{ totalCount: props.totalCount }} runs`}
-        >
-          {props.activeCount > 0 ? (
-            <>
-              <span className="text-sidebar-foreground">{props.activeCount}</span>
-              <span className="text-sidebar-muted-foreground/60">/</span>
-            </>
-          ) : null}
-          {props.totalCount}
-        </span>
-      </button>
+        <T>Routines</T>
+      </SidebarProjectSectionToggle>
       <Tooltip>
         <TooltipTrigger
           render={
