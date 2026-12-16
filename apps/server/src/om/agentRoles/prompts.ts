@@ -33,6 +33,9 @@ const VERDICT_LABELS: Record<NonNullable<ReviewEntry["verdict"]>, string> = {
   hold: "Hold",
 };
 
+const GUARD_EVIDENCE_GUIDANCE =
+  "Use one short, complete sentence of about 20 words naming the specific fact or check that determines the rating.";
+
 const truncate = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max)}…` : text;
 
@@ -303,6 +306,7 @@ export const guardPrompt = (role: AgentRole, context: GuardContext): string => {
     [
       "## Rate each area",
       "Rate each area low, medium or high risk, or unknown when you cannot find evidence either way. When two ratings fit, pick the higher. Give the evidence for each.",
+      `The evidence in your submitted report goes into the pull request description. ${GUARD_EVIDENCE_GUIDANCE} Put any supporting detail in your reviewer-thread reply.`,
       "- production_impact. High: a breaking change to a public API, wire contract, schema, config or CLI, a data migration, or anything hard to roll back. Medium: behaviour users or other services notice, or shared and busy code paths. Low: isolated and additive.",
       "- security. High: untrusted input reaches a sensitive operation unchecked, auth or permissions get weaker, secrets are exposed, or a risky dependency is added. Medium: a new input or permission surface handled the way the code already does it. Low: no new trust boundary.",
       "- verification. High: no evidence it works, or tests fail. Medium: partly covered, or checked only by reading. Low: tests cover the changed behaviour and you saw them pass. Run them.",
@@ -330,8 +334,10 @@ export const summaryPrompt = (input: {
       : []),
   ].join("\n\n");
 
-const cell = (text: string): string =>
-  truncate(text.replace(/\s+/g, " ").replaceAll("|", "\\|").trim(), 220);
+const tableCell = (text: string): string => text.replace(/\s+/g, " ").replaceAll("|", "\\|").trim();
+const cell = (text: string): string => truncate(tableCell(text), 220);
+
+const MAX_GUARD_PR_EVIDENCE_LENGTH = 180;
 
 /** What the pull request description carries about the reviews, after its generated part. */
 export const pullRequestNotes = (input: {
@@ -351,7 +357,12 @@ export const pullRequestNotes = (input: {
           "| --- | --- | --- |",
           ...GUARD_AREAS.map((area) => {
             const rating = entry.ratings.find((candidate) => candidate.area === area);
-            return `| ${AREA_LABELS[area]} | ${rating?.risk ?? "unknown"} | ${cell(rating?.evidence ?? "")} |`;
+            const evidence = tableCell(rating?.evidence ?? "");
+            const publishedEvidence =
+              evidence.length <= MAX_GUARD_PR_EVIDENCE_LENGTH
+                ? evidence
+                : "See the Guard review for evidence.";
+            return `| ${AREA_LABELS[area]} | ${rating?.risk ?? "unknown"} | ${publishedEvidence} |`;
           }),
         ].join("\n"),
       );
@@ -436,7 +447,7 @@ const ratingSchema = {
   required: ["risk", "evidence"],
   properties: {
     risk: { type: "string", enum: ["low", "medium", "high", "unknown"] },
-    evidence: { type: "string" },
+    evidence: { type: "string", description: GUARD_EVIDENCE_GUIDANCE },
   },
 } as const;
 

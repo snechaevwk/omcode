@@ -127,9 +127,11 @@ function useVerdictLabel() {
 export function ReviewPanel({
   environmentId,
   threadId,
+  onSendFixRequest,
 }: {
   readonly environmentId: EnvironmentId;
   readonly threadId: string;
+  readonly onSendFixRequest: ((text: string) => Promise<void>) | undefined;
 }) {
   const state =
     useEnvironmentQuery(agentRoles.thread({ environmentId, input: { threadId } })).data?.state ??
@@ -141,21 +143,23 @@ export function ReviewPanel({
     state.pullRequest === null &&
     state.detail === null;
   if (nothingYet) return null;
-  return <Panel environmentId={environmentId} state={state} />;
+  return <Panel environmentId={environmentId} state={state} onSendFixRequest={onSendFixRequest} />;
 }
 
 function Panel({
   environmentId,
   state,
+  onSendFixRequest,
 }: {
   readonly environmentId: EnvironmentId;
   readonly state: ThreadReviewState;
+  readonly onSendFixRequest: ((text: string) => Promise<void>) | undefined;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const verdictLabel = useVerdictLabel();
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [submittedHoldKey, setSubmittedHoldKey] = useState<string | null>(null);
   const usage = useEnvironmentQuery(
     agentRoles.usage({ environmentId, input: { threadId: state.threadId } }),
   ).data;
@@ -172,7 +176,7 @@ function Panel({
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: gt`Could not update the review`,
+        title: gt`Could not update thread steps`,
         description: failure instanceof Error ? failure.message : String(failure),
       }),
     );
@@ -181,58 +185,91 @@ function Panel({
     void navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } });
 
   const working = isThreadReviewBusy(state.status);
+  const pullRequestStep = state.setup.outcome === "pull_request";
+  const hasReviewers = state.setup.reviewers.length > 0;
   const current = state.reviews.filter((entry) => entry.cycle === state.cycle);
   const earlier = state.reviews.filter((entry) => entry.cycle !== state.cycle);
-  // The latest look of each reviewer this cycle, in the order they first reviewed.
-  const latest = [...new Map(current.map((entry) => [entry.roleId, entry])).values()];
+  const heldReview =
+    state.status === "waiting" && onSendFixRequest !== undefined
+      ? current.findLast((entry) => entry.roleKind === "guard" && entry.verdict === "hold")
+      : undefined;
+  const holdKey =
+    heldReview === undefined
+      ? null
+      : JSON.stringify([environmentId, state.threadId, heldReview.id]);
+  const fixRequested = holdKey !== null && submittedHoldKey === holdKey;
+  const blockers =
+    heldReview === undefined
+      ? []
+      : GUARD_AREAS.map(
+          (area) =>
+            heldReview.ratings.find((rating) => rating.area === area) ?? {
+              area,
+              risk: "unknown" as const,
+              evidence: "Not rated.",
+            },
+        ).filter(({ risk }) => risk === "high" || risk === "unknown");
+  const hasHighRisk = blockers.some(({ risk }) => risk === "high");
+  const hasUnknownRisk = blockers.some(({ risk }) => risk === "unknown");
+  const requestFixes = async () => {
+    if (!onSendFixRequest || !heldReview || busy || fixRequested) return;
+    const request = [
+      "Please address the findings that caused the Guard to hold this change. Verify the evidence against the current work, fix the issues that still apply, and explain anything you could not resolve.",
+      heldReview.summary.trim(),
+      blockers
+        .map(({ area, risk, evidence }) => `- ${AREA_LABELS[area]} (${risk}): ${evidence.trim()}`)
+        .join("\n"),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    setBusy(true);
+    await onSendFixRequest(request).then(
+      // The review subscription can still show the hold after the send is accepted.
+      () => setSubmittedHoldKey(holdKey),
+      (error: unknown) => {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Could not request fixes`,
+            description: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      },
+    );
+    setBusy(false);
+  };
   const statusText: Record<ThreadReviewState["status"], string> = {
-    idle: gt`Reviewed`,
+    idle: pullRequestStep || state.pullRequest !== null ? gt`Pull request` : gt`Agent reviews`,
     reviewing: gt`Reviewing`,
     fixing: gt`Main agent is fixing findings`,
-    publishing: gt`Publishing`,
+    publishing: pullRequestStep ? gt`Preparing pull request` : gt`Finishing thread steps`,
     waiting: gt`Waiting for you`,
-    failed: gt`Review failed`,
+    failed: gt`Thread step failed`,
   };
   return (
     <div className="mb-2 rounded-xl border border-border bg-card/95 text-sm shadow-xs backdrop-blur">
       <button
         type="button"
-        className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left"
+        className="grid w-full cursor-pointer grid-cols-[auto_auto_minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-0.5 px-3 py-2 text-left"
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
       >
         {expanded ? (
-          <ChevronDownIcon className="size-4 shrink-0" />
+          <ChevronDownIcon className="mt-0.5 size-4 self-start" />
         ) : (
-          <ChevronRightIcon className="size-4 shrink-0" />
+          <ChevronRightIcon className="mt-0.5 size-4 self-start" />
         )}
-        <ShieldCheckIcon className="size-4 shrink-0 text-muted-foreground" />
+        <ShieldCheckIcon className="mt-0.5 size-4 self-start text-muted-foreground" />
         <span
           className={cn(
-            "shrink-0 font-medium",
+            "font-medium",
             state.status === "waiting" && "text-warning-foreground",
             state.status === "failed" && "text-destructive-foreground",
           )}
         >
           {statusText[state.status]}
         </span>
-        <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-          {latest.map((entry) => (
-            <span key={entry.roleId} className="flex min-w-0 items-center gap-1 text-xs">
-              {entry.status === "running" ? <Spinner size="xs" /> : null}
-              <span className="truncate text-muted-foreground">{entry.roleName}:</span>
-              <span
-                className={cn(
-                  "shrink-0",
-                  entry.verdict === null ? "text-muted-foreground" : VERDICT_CLASS[entry.verdict],
-                )}
-              >
-                {verdictLabel(entry)}
-              </span>
-            </span>
-          ))}
-        </span>
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {usage?.total ? formatThreadUsageInline(usage.total) : null}
           {working && state.startedAt !== null ? (
             <>
@@ -241,6 +278,7 @@ function Panel({
             </>
           ) : null}
         </span>
+        <ReviewerSummary reviews={state.reviews} cycle={state.cycle} />
       </button>
       {state.status === "waiting" || state.pullRequest !== null || state.detail !== null ? (
         <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2">
@@ -261,13 +299,33 @@ function Panel({
               rel="noreferrer"
               className="inline-flex shrink-0 items-center gap-1 text-primary hover:underline"
             >
-              {state.pullRequest.draft ? gt`Draft pull request` : gt`Pull request`}
+              {state.pullRequest.draft ? gt`View draft pull request` : gt`View pull request`}
               <ExternalLinkIcon className="size-3.5" />
             </a>
           ) : null}
           {state.status === "waiting" ? (
-            <span className="flex shrink-0 gap-1.5">
-              <Button size="xs" disabled={busy} onClick={() => void act("publish")}>
+            <span className="flex flex-wrap gap-1.5">
+              {blockers.length > 0 ? (
+                <Button
+                  size="xs"
+                  disabled={busy || fixRequested}
+                  onClick={() => void requestFixes()}
+                >
+                  {hasHighRisk && hasUnknownRisk ? (
+                    <T>Fix high and unknown risks</T>
+                  ) : hasHighRisk ? (
+                    <T>Fix high risks</T>
+                  ) : (
+                    <T>Investigate unknown risks</T>
+                  )}
+                </Button>
+              ) : null}
+              <Button
+                size="xs"
+                variant={blockers.length === 0 ? "default" : "outline"}
+                disabled={busy}
+                onClick={() => void act("publish")}
+              >
                 <T>Open pull request</T>
               </Button>
               <Button
@@ -288,18 +346,28 @@ function Panel({
           <div className="flex flex-wrap gap-1.5">
             {working || state.status === "waiting" ? (
               <Button size="xs" variant="outline" disabled={busy} onClick={() => void act("stop")}>
-                <T>Stop review</T>
+                {state.status === "publishing" || state.status === "waiting" ? (
+                  <T>Stop thread steps</T>
+                ) : (
+                  <T>Stop review</T>
+                )}
               </Button>
-            ) : (
+            ) : hasReviewers || pullRequestStep ? (
               <Button
                 size="xs"
                 variant="outline"
                 disabled={busy}
                 onClick={() => void act("review")}
               >
-                <T>Review now</T>
+                {hasReviewers && pullRequestStep ? (
+                  <T>Review and open pull request</T>
+                ) : hasReviewers ? (
+                  <T>Run agent review</T>
+                ) : (
+                  <T>Run pull request step</T>
+                )}
               </Button>
-            )}
+            ) : null}
           </div>
           {current.toReversed().map((entry) => (
             <EntryCard key={entry.id} entry={entry} onOpen={openThread} />
@@ -319,6 +387,35 @@ function Panel({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function ReviewerSummary({
+  reviews,
+  cycle,
+}: {
+  readonly reviews: readonly ReviewEntry[];
+  readonly cycle: number;
+}) {
+  const verdictLabel = useVerdictLabel();
+  const current = reviews.filter((entry) => entry.cycle === cycle);
+  // The latest look of each reviewer this cycle, in the order they first reviewed.
+  const latest = [...new Map(current.map((entry) => [entry.roleId, entry])).values()];
+  if (latest.length === 0) return null;
+  return (
+    <span className="col-start-3 col-end-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs wrap-anywhere text-muted-foreground">
+      {latest.map((entry) => (
+        <span key={entry.roleId} className="flex min-w-0 items-center gap-1">
+          {entry.status === "running" ? <Spinner size="xs" /> : null}
+          <span>
+            {entry.roleName}:{" "}
+            <span className={entry.verdict === null ? undefined : VERDICT_CLASS[entry.verdict]}>
+              {verdictLabel(entry)}
+            </span>
+          </span>
+        </span>
+      ))}
+    </span>
   );
 }
 

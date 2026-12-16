@@ -39,12 +39,12 @@ One main agent does the work. Per thread, you can add:
 
 - **Reviewers**: they check each turn that changes files, in their own threads. They see your request and the diff, not the agent's reasoning.
   - **Critic**: does it do what you asked? Findings block only with evidence. The agent fixes or rejects each one, and the Critic checks once more.
-  - **Guard**: can it ship? It rates impact, security, verification, docs and alignment. Any high or unknown risk holds the change.
+  - **Guard**: can it ship? It rates impact, security, verification, docs and alignment. A high or unknown risk makes it hold the change.
   - **Performance**: slow code and queries, such as N+1 queries and hot-path work.
   - Your own, in **Settings → Reviewers**. Each reviewer has its own model.
 - **Plan first**: a plan with a "done when" list, which you approve before any code.
 - **Autonomous**: agents decide instead of asking, and log decisions in `docs/decisions/<branch>.md`. They still stop before risky steps, such as force-pushing. Use the **Auto** or **Full access** mode.
-- **Pull request**: OM Code commits, pushes and opens a PR with the review results. Off: the agent ends with a summary.
+- **Pull request**: OM Code commits, pushes and opens a PR with the review results. With this step off, OM Code opens only PRs requested by the agent.
   - Then it watches the PR until it merges or closes. The agent fixes the comments it agrees with and replies to the rest.
   - Commits, the PR and replies go out under your name, with no agent or model credits.
 
@@ -52,9 +52,13 @@ One main agent does the work. Per thread, you can add:
 
 Pick these under a new thread's headline, or in a running thread's details panel. A small chip carries the setup to the agent, so your message stays as you typed it.
 
-The panel above the composer shows each verdict, the Guard's ratings, the fixes, the PR and the cost. **Review now** checks again. Sending a message stops a running review.
+The panel above the composer shows each reviewer's latest verdict, separately from the pull request link. Expand it to see the findings, the Guard's ratings, and how the main agent responded.
 
-![The review panel: the Guard's ratings, and the pushed branch](./fork/screenshots/reviewers-review.png)
+To check again, expand the panel and select **Run agent review**, or **Review and open pull request** if both steps are enabled. Rerunning the review can publish a PR the agent has already requested, even with the pull request step off.
+
+When a Guard hold waits for you, use the fix button (for example, **Fix high risks**) to send the blocking ratings and evidence straight to the main agent. If the agent changes files, the reviewers check the new changes. You can also open the PR anyway or open it as a draft. In autonomous mode, a held PR opens as a draft without waiting for you.
+
+![The Guard's ratings and the button to fix the blocking risks](./fork/screenshots/reviewers-review.png)
 
 ![Settings → Reviewers](./fork/screenshots/reviewers-settings.png)
 
