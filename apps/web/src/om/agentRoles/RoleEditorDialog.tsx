@@ -1,13 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   type AgentRole,
-  type AgentRoleKind,
   type EnvironmentId,
   type ModelSelection,
   type ProviderInstanceId,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { ProviderModelPicker } from "~/components/chat/ProviderModelPicker";
@@ -33,17 +32,6 @@ import { getDefaultProviderInstanceModel, providerInstanceEntriesFor } from "~/p
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
 
 import { Field } from "./Field";
-
-/** What the server's prompt for each kind asks, so an empty instructions box reads as optional. */
-const BUILT_IN_JOBS: Record<AgentRoleKind, string> = {
-  critic: msg(
-    "Checks your request item by item, runs the tests and tries to break the change. Blocks only with evidence.",
-  ),
-  guard: msg(
-    "Rates impact, security, verification, docs and alignment. Any high or unknown risk holds the change.",
-  ),
-  reviewer: msg("Reviews the changes for its focus. Blocks only with evidence."),
-};
 
 const ROLE_COLORS = ["#7c6cf2", "#2f9e72", "#d9822b", "#d64545", "#2b8fd9", "#c04fbf", "#8a8f98"];
 
@@ -75,7 +63,6 @@ export function RoleEditorDialog({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const [draft, setDraft] = useState<AgentRole>(
     () =>
       role ?? {
@@ -220,14 +207,14 @@ export function RoleEditorDialog({
                 ) : null}
               </div>
             </Field>
-            <Field label={gt`Built-in job`}>
-              <p className="text-sm text-muted-foreground">{m(BUILT_IN_JOBS[draft.kind])}</p>
-            </Field>
-            <Field
-              label={gt`Extra instructions`}
-              htmlFor="om-role-instructions"
-              hint={gt`Optional`}
-            >
+            {draft.kind === "reviewer" ? (
+              <Field label={gt`Built-in job`}>
+                <p className="text-sm text-muted-foreground">
+                  {gt`Reviews the changes for its focus. Blocks only with evidence.`}
+                </p>
+              </Field>
+            ) : null}
+            <Field label={gt`Instructions`} htmlFor="om-role-instructions">
               <Textarea
                 id="om-role-instructions"
                 className="max-h-72 min-h-24 overflow-y-auto"

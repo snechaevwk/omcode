@@ -1,12 +1,15 @@
 import {
   type AgentRole,
+  AgentRolesDocument,
   type GuardRating,
   guardVerdict,
   type ReviewEntry,
   type ReviewFinding,
   type ThreadSetup,
 } from "@t3tools/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import { changeAreas, type CheckoutState } from "./checkout.ts";
 import {
@@ -26,7 +29,7 @@ import {
   startCycle,
   type ThreadRecord,
 } from "./cycle.ts";
-import { BUILTIN_ROLES } from "./presets.ts";
+import { BUILTIN_ROLES, decodeDocument, encodeDocument } from "./presets.ts";
 import { guardPrompt, leadInstructions, pullRequestNotes, reviewPrompt } from "./prompts.ts";
 
 const AT = "2026-12-10T12:00:00.000Z";
@@ -37,6 +40,7 @@ const security: AgentRole = {
   id: "security",
   name: "Security",
   kind: "reviewer",
+  instructions: "Check permissions.",
 };
 const roles = [...BUILTIN_ROLES, security];
 
@@ -232,6 +236,61 @@ const reviewedCheckout = (
   queued: flags.queued ?? false,
   published: null,
 });
+
+it.effect(
+  "preserves custom reviewers and instruction overrides through a save by the previous server",
+  () =>
+    Effect.gen(function* () {
+      const legacy = {
+        version: 1,
+        roles: [
+          { ...critic, instructions: "Check retries." },
+          { ...guard, instructions: "" },
+          security,
+        ],
+      };
+      const migrated = yield* decodeDocument(JSON.stringify(legacy));
+      expect(migrated.roles).toEqual([
+        { ...critic, instructions: `${critic.instructions}\n\nCheck retries.` },
+        guard,
+        security,
+      ]);
+      const previousFormat = Schema.fromJsonString(AgentRolesDocument);
+      const readPrevious = Schema.decodeUnknownEffect(previousFormat);
+      const writePrevious = Schema.encodeEffect(previousFormat);
+      expect(yield* readPrevious(yield* encodeDocument(migrated))).toEqual(legacy);
+      const edited = {
+        ...migrated,
+        roles: [
+          { ...critic, instructions: "Check only retries." },
+          { ...guard, instructions: "Prioritize rollback." },
+          security,
+        ],
+      };
+      const rolledBack = yield* readPrevious(yield* encodeDocument(edited));
+      expect(rolledBack.roles[2]).toEqual(security);
+      const renamed = { ...security, name: "Permissions" };
+      const saved = yield* decodeDocument(
+        yield* writePrevious({
+          ...rolledBack,
+          roles: rolledBack.roles.map((role) => (role.id === security.id ? renamed : role)),
+        }),
+      );
+      expect(saved.roles).toEqual([edited.roles[0], edited.roles[1], renamed]);
+      const context = {
+        checkouts: [state("/w/app", [])],
+        request: [],
+        claims: "",
+        decisionLog: null,
+      };
+      const review = reviewPrompt(saved.roles[0]!, context);
+      expect(review).toContain("Check only retries.");
+      expect(review).not.toContain("Turn the request into a checklist");
+      const assessment = guardPrompt(saved.roles[1]!, { ...context, reviews: [] });
+      expect(assessment).toContain("Prioritize rollback.");
+      expect(assessment).not.toContain("- production_impact. High:");
+    }),
+);
 
 describe("checkouts a cycle covers", () => {
   it("holds pull requests whenever a cycle runs: with reviewers, or when OM Code publishes", () => {
