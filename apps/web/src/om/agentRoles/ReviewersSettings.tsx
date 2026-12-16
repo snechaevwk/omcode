@@ -155,6 +155,7 @@ export function ReviewersSettings() {
                     <T>Edit</T>
                   </MenuItem>
                   <MenuItem
+                    disabled={role.kind === "guard"}
                     onClick={() =>
                       setEditing({
                         role: {

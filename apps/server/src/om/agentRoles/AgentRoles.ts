@@ -3,8 +3,8 @@
 // work is published. A thread's record is saved after every move, and turn command ids derive
 // from the thread and a counter, so a restart waits for the turns it had started.
 import {
-  AgentRole,
-  AgentRolesDocument,
+  type AgentRole,
+  type AgentRolesDocument,
   AgentRolesError,
   type AgentRolesActiveThread,
   type AgentRolesControlInput,
@@ -75,7 +75,7 @@ import {
   startCycle,
   ThreadRecord,
 } from "./cycle.ts";
-import { defaultDocument } from "./presets.ts";
+import { decodeDocument, defaultDocument, encodeDocument } from "./presets.ts";
 import {
   decodeFindingsReport,
   decodeGuardReport,
@@ -113,22 +113,6 @@ const because =
   (cause: unknown): AgentRolesError =>
     fail(`${what}: ${cause instanceof Error ? cause.message : String(cause)}`);
 
-// Roles of a kind this version does not know, such as the removed implementer, are dropped rather
-// than failing the whole file and losing the user's reviewers.
-const decodeStoredDocument = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(
-    Schema.Struct({ version: Schema.Literal(1), roles: Schema.Array(Schema.Unknown) }),
-  ),
-);
-const decodeRole = Schema.decodeUnknownOption(AgentRole);
-const decodeDocument = (text: string) =>
-  decodeStoredDocument(text).pipe(
-    Effect.map((stored): AgentRolesDocument => ({
-      version: 1,
-      roles: stored.roles.flatMap((role) => Option.toArray(decodeRole(role))),
-    })),
-  );
-const encodeDocument = Schema.encodeEffect(Schema.fromJsonString(AgentRolesDocument));
 const decodeRecord = Schema.decodeUnknownEffect(Schema.fromJsonString(ThreadRecord));
 const encodeRecord = Schema.encodeEffect(Schema.fromJsonString(ThreadRecord));
 

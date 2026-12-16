@@ -22,7 +22,7 @@ export const AgentRole = Schema.Struct({
   /** CSS colour for the role's chips. */
   color: Schema.String,
   kind: AgentRoleKind,
-  /** Markdown added to every prompt this role gets. */
+  /** Editable Markdown instructions for this role's review. */
   instructions: Schema.String,
   /** Null follows the thread's model. */
   model: Schema.NullOr(ModelSelection),

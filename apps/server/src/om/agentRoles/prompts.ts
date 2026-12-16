@@ -14,6 +14,7 @@ import {
 import * as Schema from "effect/Schema";
 
 import { changeAreas, type CheckoutState } from "./checkout.ts";
+import { FINDINGS_GUIDANCE } from "./presets.ts";
 
 type JsonSchema = Readonly<Record<string, Schema.Json>>;
 
@@ -32,9 +33,6 @@ const VERDICT_LABELS: Record<NonNullable<ReviewEntry["verdict"]>, string> = {
   ship_with_notes: "Ship with notes",
   hold: "Hold",
 };
-
-const GUARD_EVIDENCE_GUIDANCE =
-  "Use one short, complete sentence of about 20 words naming the specific fact or check that determines the rating.";
 
 const truncate = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max)}…` : text;
@@ -145,34 +143,23 @@ const changesSection = (context: ReviewContext): string => {
   return lines.join("\n\n");
 };
 
-const preamble = (role: AgentRole): ReadonlyArray<string> =>
-  role.instructions.trim() === "" ? [] : [role.instructions.trim(), "---"];
-
 const REPLY_RULE =
   "Write your review in your reply for the person reading this thread, then submit the report.";
 
 /** The first review of a cycle, by the Critic or a reviewer of the user's own. */
 export const reviewPrompt = (role: AgentRole, context: ReviewContext): string => {
+  const instructions = role.instructions.trim();
   const job =
     role.kind === "critic"
-      ? [
-          "1. Turn the request into a checklist of requirements, and mark each met, partial or missing, with evidence.",
-          "2. Look for changes the user did not ask for.",
-          "3. Try to break it: run the relevant tests or reproduce the behaviour, and check the main agent's claims.",
-        ].join("\n")
-      : `Review the changes for what your role covers${role.description.trim() ? `: ${role.description.trim()}` : ""}. Say too if anything the user asked for is missing.`;
+      ? instructions
+      : `Review the changes for what your role covers${role.description.trim() ? `: ${role.description.trim()}` : ""}. Say too if anything the user asked for is missing.\n\n${FINDINGS_GUIDANCE}`;
   return [
-    ...preamble(role),
+    ...(role.kind === "reviewer" && instructions ? [instructions, "---"] : []),
     `You are the **${role.name}** for a thread in OM Code. Another agent, the main agent, worked on the user's request below. You do not see its reasoning, on purpose: judge what it produced against what the user asked.`,
     requestSection(context.request),
     `## The main agent's last message\nThese are claims to check, not facts.\n\n${truncate(context.claims.trim() || "(None.)", 6000)}`,
     changesSection(context),
-    [
-      "## Your job",
-      job,
-      "A finding is blocking only when you have evidence (file:line, or a command and what it printed) that the request is not met or something is broken. Style, naming and taste never block. Report at most 8 findings, the most important first. No findings is a good result when it is true.",
-      "Report `meets` when nothing blocks, otherwise `gaps`.",
-    ].join("\n\n"),
+    ...(job ? ["## Your job", job] : []),
     REPLY_RULE,
   ].join("\n\n");
 };
@@ -286,8 +273,8 @@ export const guardPrompt = (role: AgentRole, context: GuardContext): string => {
     ),
   );
   const prior = context.reviews.filter((entry) => entry.roleKind !== "guard");
+  const instructions = role.instructions.trim();
   return [
-    ...preamble(role),
     `You are the **${role.name}** for a thread in OM Code: you decide whether the ${several ? "changes" : "change"} in ${checkouts.map((checkout) => `\`${checkout.path}\``).join(" and ")} can go to production. You do not change files or ask for fixes. You rate the risk, with evidence.`,
     requestSection(context.request),
     [
@@ -303,17 +290,7 @@ export const guardPrompt = (role: AgentRole, context: GuardContext): string => {
     ].join("\n"),
     changesSection(context),
     ...(prior.length > 0 ? [`## Reviews so far\n${reviewLines(prior)}`] : []),
-    [
-      "## Rate each area",
-      "Rate each area low, medium or high risk, or unknown when you cannot find evidence either way. When two ratings fit, pick the higher. Give the evidence for each.",
-      `The evidence in your submitted report goes into the pull request description. ${GUARD_EVIDENCE_GUIDANCE} Put any supporting detail in your reviewer-thread reply.`,
-      "- production_impact. High: a breaking change to a public API, wire contract, schema, config or CLI, a data migration, or anything hard to roll back. Medium: behaviour users or other services notice, or shared and busy code paths. Low: isolated and additive.",
-      "- security. High: untrusted input reaches a sensitive operation unchecked, auth or permissions get weaker, secrets are exposed, or a risky dependency is added. Medium: a new input or permission surface handled the way the code already does it. Low: no new trust boundary.",
-      "- verification. High: no evidence it works, or tests fail. Medium: partly covered, or checked only by reading. Low: tests cover the changed behaviour and you saw them pass. Run them.",
-      "- docs_clarity. High: behaviour changed and docs or user-facing text are now wrong or silent about it. Medium: code or naming that will confuse the next reader. Low: clear, and the docs match.",
-      "- alignment. High: breaks the repository's written rules (AGENTS.md, CLAUDE.md, contributing guides) or duplicates something that already exists. Medium: departs from local conventions. Low: fits.",
-      "OM Code turns your ratings into the verdict: any high or unknown holds the change, and any medium ships it with notes.",
-    ].join("\n"),
+    ...(instructions ? [`## Rate each area\n${instructions}`] : []),
     REPLY_RULE.replace("review", "assessment"),
   ].join("\n\n");
 };
@@ -406,8 +383,7 @@ const findingSchema = {
     severity,
     blocking: {
       type: "boolean",
-      description:
-        "True only with evidence that the request is not met or something is broken. Never for style.",
+      description: "Whether the main agent must respond to this finding.",
     },
   },
 } as const;
@@ -447,7 +423,7 @@ const ratingSchema = {
   required: ["risk", "evidence"],
   properties: {
     risk: { type: "string", enum: ["low", "medium", "high", "unknown"] },
-    evidence: { type: "string", description: GUARD_EVIDENCE_GUIDANCE },
+    evidence: { type: "string" },
   },
 } as const;
 
