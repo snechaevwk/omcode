@@ -8042,6 +8042,7 @@
   "6392f9e0f61ae70c": "Nenhum projeto ainda",
   "19df05d390e2c3ae": "Mostrar todos os projetos",
   "84fa7d3765db7e84": "Nenhuma thread ainda",
+  "946196e49bad6204": "Settled",
   "57f6a7a84e965183": [
     [
       "count",
@@ -9358,7 +9359,7 @@
       "v": "v"
     }
   ],
-  "822bbc9cb655c83e": "Prompts that run on a schedule. Each run starts a new thread, listed under Routines in this project.",
+  "9c9d462489a8779c": "Agende a execução de um prompt na mesma thread ou inicie uma nova a cada vez.",
   "ae43c3d57b78ba13": "Connect the environment this project runs on to manage its routines.",
   "383a231c4080e5fc": "No routines yet",
   "b6ff94dfe433b321": "Create one to run a prompt daily, on weekdays, every few minutes, or once.",
@@ -9382,6 +9383,16 @@
   "f5b66c481aa3e4df": "Editar",
   "3fe420ed9b5bdb75": "Executar agora",
   "aba29e77e52bca46": "Delete",
+  "93efe2d31392f93f": "Pausada",
+  "1c4e8f979f5fe1f0": "Aguardando",
+  "ee29435a561b86a5": "Não agendada",
+  "8273d53bd6a6f665": [
+    "Próxima execução ",
+    {
+      "t": "ScheduledRelativeLabel",
+      "i": 1
+    }
+  ],
   "86cc17e181b4d059": ["Routines in ", ["project"]],
   "302d07222bb423de": ["Project actions for ", ["project"]],
   "84f06b152269a680": [["activeCount"], " active of ", ["totalCount"], " runs"],
@@ -9389,7 +9400,6 @@
   "ffeb00dd98bc87fb": "Group threads by project",
   "aed763efb0a6d555": "New thread",
   "06acd5c3fbc29b5a": "Routines",
-  "946196e49bad6204": "Settled",
   "64df60535cc9a898": "Manage routines",
   "84f46bbfb6d142e3": "Input",
   "2ac4581ab9426a1f": "  cached",
@@ -10707,7 +10717,6 @@
   "945aec5c9eb93728": "Pausar a leitura",
   "e8390228d598643b": "Ler em voz alta",
   "da71f3e542e592d1": "Preparando a leitura",
-  "93efe2d31392f93f": "Pausada",
   "1651b2b4470b3502": "Lendo em voz alta",
   "ee5965c6551e270b": "Ir para o trecho atual",
   "3156457de567e2e3": "Velocidade de leitura em voz alta",
@@ -19268,8 +19277,6 @@
   "5c31830a0107114a": ["Excluir \"", ["title"], "\"?"],
   "916cac37cfe13e64": "Isso não pode ser desfeito.",
   "b0526919863fa87e": "Não foi possível atualizar a tarefa agendada",
-  "1c4e8f979f5fe1f0": "Aguardando",
-  "ee29435a561b86a5": "Não agendada",
   "9eef6c4b1c023fee": ["Ativar ", ["title"]],
   "8b56e0605e19e3dc": "Execução agendada",
   "f0d49fad92e40d2e": "Prompt enviado ao agente",
@@ -19320,6 +19327,7 @@
   "99799e968e7056d2": "O caminho do checkout é obrigatório",
   "cab08d42617e77cc": "Informe o caminho do checkout em que executar.",
   "e9cb2528597b7ea5": "Não foi possível salvar a tarefa agendada",
+  "c98beb836a09afcf": "Tarefa salva, mas não foi possível alterar o modelo da thread",
   "9c285087ff3b7120": "Editar tarefa",
   "0bb229440fb631b5": "Nova tarefa",
   "54a91ff60df73f67": "Executa em",
@@ -19329,6 +19337,7 @@
   "855b8ea5de8616f2": "Caminho do checkout",
   "86d681e02962bb29": "Prompt",
   "e5e19dc51cb59522": "O que o agente deve fazer a cada execução?",
+  "6016ce1171d38b2f": "Modelo da thread",
   "01782108a7ae1111": [
     ["webhookDenial"],
     " Mude esta tarefa para um horário ou intervalo, ou desative-a, para salvá-la."
@@ -19380,13 +19389,6 @@
   "ce5c81a41b72193a": "Nova tarefa",
   "58d9625d53534eab": "Nenhum ambiente disponível",
   "5a8eb023f363e0d8": "Conecte um ambiente para gerenciar tarefas agendadas.",
-  "8273d53bd6a6f665": [
-    "Próxima execução ",
-    {
-      "t": "ScheduledRelativeLabel",
-      "i": 1
-    }
-  ],
   "f2a687289f3b3c81": "Entregas",
   "fdf273ca647a967f": "Excluir",
   "bb8f728be563f991": [
@@ -19412,6 +19414,7 @@
   "5a3f881a6bc1c4ff": "Criar um novo worktree",
   "3b91d2c532294f88": "Usar o checkout do projeto",
   "08dfe6dcf5ae8c40": "Usar um checkout específico",
+  "644b849de74d21b8": "A mudança de modelo afeta todas as tarefas e mensagens desta thread.",
   "038b86fd8ba9a6aa": "Esta tarefa usa um intervalo legado abaixo de um minuto. Salvar o atualiza para pelo menos um minuto.",
   "2f3f300a16007bd8": "Agendamento",
   "ce1b005dfc83db03": "Em um horário",
@@ -23392,7 +23395,6 @@
   "86b6ca1e884e4f85": "Restaurar os revisores integrados?\nSuas alterações serão perdidas. Seus revisores ficam.",
   "34a54a095c8a1f37": "Não foi possível restaurar",
   "a99fce356277b994": "Não foi possível salvar o revisor",
-  "6016ce1171d38b2f": "Modelo da thread",
   "eab5dc9675eb1ce0": "Novo revisor",
   "620ccdc6ae6d95ca": "Revisores verificam as mudanças do agente principal em threads próprias.",
   "731106995021d820": "Duplicar",

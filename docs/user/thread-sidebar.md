@@ -76,7 +76,7 @@ Enable **Settings → Labs → Boring sidebar (group by project)** on web, deskt
 | **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.                  |
 | **Archive** | Out of the way       | Leaves sidebar and search; lives in **Settings → Archive**. Refuses new messages (including from agents and scheduled tasks) until unarchived. |
 
-> Tip: If a scheduled task targets a thread, settle it instead of archiving—archiving causes scheduled runs to fail.
+> On web and desktop, **Settle** is hidden while a recurring routine keeps using a thread it created. Pause the routine to settle that thread. If each run creates a separate thread, you can settle finished runs individually.
 
 ### Settlement rules and hooks
 

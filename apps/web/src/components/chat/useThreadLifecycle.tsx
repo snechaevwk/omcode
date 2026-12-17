@@ -40,6 +40,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-execution";
 import { useAcknowledgeThreadWoke, useThreadActions } from "../../hooks/useThreadActions";
 import { settleAndAdvance } from "../../settleAndAdvance";
+import { canSettleRun } from "~/om/routineThreads";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "./composerFocusRedirect";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
@@ -732,6 +733,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         void handleUnsettleActiveThread();
         return;
       }
+      if (!canSettleRun(activeThreadShell)) return;
       if (settleAndAdvance(activeThreadRef)) return;
       void settleThread(activeThreadRef).then(
         toastThreadActionFailure(m(msg("Failed to settle thread"))),

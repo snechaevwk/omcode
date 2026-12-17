@@ -1,6 +1,7 @@
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
+  type ScheduledTaskId,
   type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -53,12 +54,14 @@ import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { ThreadUsageHeaderChip } from "~/om/threadUsage";
+import { RoutineThreadEditButton } from "~/om/ProjectRoutinesDialog";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
   activeThreadId: ThreadId;
   activeThreadTitle: string;
+  scheduledTaskId?: ScheduledTaskId | undefined;
   activeThreadLinkOrigin?: string | null | undefined;
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
@@ -84,6 +87,7 @@ export const ChatHeader = memo(function ChatHeader({
   activeThreadEnvironmentId,
   activeThreadId,
   activeThreadTitle,
+  scheduledTaskId,
   activeThreadLinkOrigin,
   isServerThread,
   activeProject,
@@ -409,6 +413,12 @@ export const ChatHeader = memo(function ChatHeader({
               <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
             </SharedTooltipTrigger>
           )}
+          {renamingTitle === null && scheduledTaskId ? (
+            <RoutineThreadEditButton
+              environmentId={activeThreadEnvironmentId}
+              taskId={scheduledTaskId}
+            />
+          ) : null}
           {renamingTitle === null && activeThreadLinkOrigin ? (
             <SharedTooltipTrigger
               render={<Badge variant="info" size="sm" />}
