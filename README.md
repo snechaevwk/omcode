@@ -39,8 +39,8 @@ One main agent does the work. Per thread, you can add:
 
 - **Reviewers**: they check each turn that changes files, in their own threads. They see your request and the diff, not the agent's reasoning.
   - **Critic**: does it do what you asked? Findings block only with evidence. The agent fixes or rejects each one, and the Critic checks once more.
-  - **Guard**: can it ship? It rates impact, security, verification, docs and alignment. A high or unknown risk makes it hold the change.
-  - **Performance**: slow code and queries, such as N+1 queries and hot-path work.
+  - **Guard**: can it ship? It rates impact, security, verification, docs and alignment. **Pass** means the area has no material concern. A medium risk adds a note. A high or unknown risk holds the change.
+  - **Performance**: checks what the change costs at realistic usage levels, such as extra queries per row, repeated renders or growing memory use.
   - Your own, in **Settings → Reviewers**. Each reviewer has its own model.
 - **Plan first**: a plan with a "done when" list, which you approve before any code.
 - **Autonomous**: agents decide instead of asking, and log decisions in `docs/decisions/<branch>.md`. They still stop before risky steps, such as force-pushing. Use the **Auto** or **Full access** mode.

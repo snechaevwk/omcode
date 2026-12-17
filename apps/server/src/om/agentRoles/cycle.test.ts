@@ -289,6 +289,11 @@ it.effect(
       const assessment = guardPrompt(saved.roles[1]!, { ...context, reviews: [] });
       expect(assessment).toContain("Prioritize rollback.");
       expect(assessment).not.toContain("- production_impact. High:");
+      const performance = BUILTIN_ROLES.find((role) => role.id === "performance")!;
+      const repurposed = { ...renamed, id: performance.id };
+      const copy = { ...performance, id: "performance-copy" };
+      expect(reviewPrompt(repurposed, context)).toBe(reviewPrompt(renamed, context));
+      expect(reviewPrompt(copy, context)).toBe(reviewPrompt(performance, context));
     }),
 );
 
@@ -423,7 +428,7 @@ describe("agent role prompts", () => {
     expect(summary).not.toContain("wakes you on new comments");
   });
 
-  it("uses the full review instead of excerpting overlong Guard evidence", () => {
+  it("publishes complete reviewer summaries and refers overlong Guard evidence to the review", () => {
     const supportingDetail =
       " Tested installs with the old and new config, tested an interrupted retry after the first write, checked that an unsuccessful patch preserved the draft, and confirmed the button re-enabled only after a new hold was shown.";
     const entry: ReviewEntry = {
@@ -462,12 +467,29 @@ describe("agent role prompts", () => {
       startedAt: AT,
       endedAt: AT,
     };
-    const notes = pullRequestNotes({ reviews: [entry], decisionLog: "docs/decisions/x.md" });
+    const summary = `The focused checks passed.${supportingDetail}`;
+    const notes = pullRequestNotes({
+      reviews: [
+        ...BUILTIN_ROLES.filter((role) => role.kind !== "guard").map((role): ReviewEntry => ({
+          ...entry,
+          roleId: role.id,
+          roleName: role.name,
+          roleKind: role.kind,
+          verdict: "meets",
+          summary,
+          ratings: [],
+        })),
+        entry,
+      ],
+      decisionLog: "docs/decisions/x.md",
+    });
+    expect(notes).toContain(`**Critic:** meets the request. ${summary}`);
+    expect(notes).toContain(`**Performance:** Pass. ${summary}`);
     expect(notes).toContain("| Security | medium | Checked `a \\| b`. No access change. |");
     expect(notes).toContain("| Production impact | medium | See the Guard review for evidence. |");
     expect(notes).toContain("| Verification | medium | See the Guard review for evidence. |");
     expect(notes).toContain("| Docs and clarity | high | See the Guard review for evidence. |");
-    expect(notes).toContain("| Alignment | low | See the Guard review for evidence. |");
+    expect(notes).toContain("| Alignment | Pass | See the Guard review for evidence. |");
     expect(notes).toContain("**Decision log:** `docs/decisions/x.md`");
   });
 

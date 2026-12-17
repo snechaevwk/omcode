@@ -34,6 +34,14 @@ const VERDICT_LABELS: Record<NonNullable<ReviewEntry["verdict"]>, string> = {
   hold: "Hold",
 };
 
+const verdictLabel = (entry: ReviewEntry) => {
+  if (entry.verdict === null) return "no verdict";
+  if (entry.roleKind === "reviewer" && entry.verdict === "meets") return "Pass";
+  return VERDICT_LABELS[entry.verdict];
+};
+
+const ratingLabel = (risk: GuardRating["risk"]) => (risk === "low" ? "Pass" : risk);
+
 const truncate = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max)}…` : text;
 
@@ -120,6 +128,9 @@ const requestSection = (request: ReadonlyArray<string>): string =>
       : request.map((text) => truncate(text.trim(), 6000)).join("\n\n---\n\n")
   }`;
 
+const claimsSection = (claims: string) =>
+  `## The main agent's last message\nThese are claims to check, not facts.\n\n${truncate(claims.trim() || "(None.)", 6000)}`;
+
 const whereChanged = (checkout: CheckoutState): string =>
   `In \`${checkout.path}\`${checkout.branch ? ` on branch \`${checkout.branch}\`` : ""}: \`git diff ${checkout.base}\` shows them, plus the untracked files.`;
 
@@ -152,12 +163,18 @@ export const reviewPrompt = (role: AgentRole, context: ReviewContext): string =>
   const job =
     role.kind === "critic"
       ? instructions
-      : `Review the changes for what your role covers${role.description.trim() ? `: ${role.description.trim()}` : ""}. Say too if anything the user asked for is missing.\n\n${FINDINGS_GUIDANCE}`;
+      : [
+          role.description.trim() ? `Role description: ${role.description.trim()}` : "",
+          instructions,
+          "Follow the instructions if they differ from the role description. Limit your summary, findings and verdict to this role's focus. Report missing requirements only within that scope.",
+          FINDINGS_GUIDANCE,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
   return [
-    ...(role.kind === "reviewer" && instructions ? [instructions, "---"] : []),
-    `You are the **${role.name}** for a thread in OM Code. Another agent, the main agent, worked on the user's request below. You do not see its reasoning, on purpose: judge what it produced against what the user asked.`,
+    `You are the **${role.name}** for a thread in OM Code. Another agent, the main agent, worked on the user's request below. You do not see its reasoning, on purpose: judge what it produced within the scope of your job.`,
     requestSection(context.request),
-    `## The main agent's last message\nThese are claims to check, not facts.\n\n${truncate(context.claims.trim() || "(None.)", 6000)}`,
+    claimsSection(context.claims),
     changesSection(context),
     ...(job ? ["## Your job", job] : []),
     REPLY_RULE,
@@ -177,7 +194,7 @@ export const recheckPrompt = (
     `The main agent answered your blocking findings:\n${responses.length === 0 ? "(It submitted no answers.)" : responses.map(responseLine).join("\n")}`,
     `Its last message:\n\n${truncate(context.claims.trim() || "(None.)", 4000)}`,
     changesSection(context),
-    "Check each fix, and judge each rejection on its merits: accept a reason that holds, keep a finding that is still right. Report only findings that still block or that the fixes caused, and report `meets` when none do.",
+    "Stay within your original review scope. Check each fix, and judge each rejection on its merits: accept a reason that holds, keep a finding that is still right. Report only findings that still block or that the fixes caused, and report `meets` when none do.",
     REPLY_RULE,
   ].join("\n\n");
 
@@ -226,7 +243,7 @@ const reviewLines = (reviews: ReadonlyArray<ReviewEntry>): string => {
   return [...latest.values()]
     .map((entry) => {
       const lines = [
-        `- ${entry.roleName}: ${entry.verdict === null ? entry.status : VERDICT_LABELS[entry.verdict]}. ${truncate(entry.summary.trim(), 500)}`,
+        `- ${entry.roleName}: ${entry.verdict === null ? entry.status : verdictLabel(entry)}. ${truncate(entry.summary.trim(), 500)}`,
       ];
       const open = entry.findings.filter((finding) => finding.blocking);
       if (open.length > 0)
@@ -241,7 +258,7 @@ const reviewLines = (reviews: ReadonlyArray<ReviewEntry>): string => {
         );
       if (entry.ratings.length > 0)
         lines.push(
-          `  ${entry.ratings.map((rating) => `${AREA_LABELS[rating.area]}: ${rating.risk}`).join(", ")}`,
+          `  ${entry.ratings.map((rating) => `${AREA_LABELS[rating.area]}: ${ratingLabel(rating.risk)}`).join(", ")}`,
         );
       return lines.join("\n");
     })
@@ -277,6 +294,7 @@ export const guardPrompt = (role: AgentRole, context: GuardContext): string => {
   return [
     `You are the **${role.name}** for a thread in OM Code: you decide whether the ${several ? "changes" : "change"} in ${checkouts.map((checkout) => `\`${checkout.path}\``).join(" and ")} can go to production. You do not change files or ask for fixes. You rate the risk, with evidence.`,
     requestSection(context.request),
+    claimsSection(context.claims),
     [
       "## Facts",
       ...checkouts.map((checkout) => checkoutFacts(checkout, several)),
@@ -325,12 +343,14 @@ export const pullRequestNotes = (input: {
   for (const entry of input.reviews) if (entry.status === "done") latest.set(entry.roleId, entry);
   if (latest.size === 0 && input.decisionLog === null) return "";
   const parts = ["---", "### Review"];
+  // Leave room in the PR body for the description, findings and Guard table even for runaway reports.
+  let summaryBudget = 32_000;
   for (const entry of latest.values()) {
     if (entry.roleKind === "guard") {
       parts.push(
-        `**${entry.roleName}: ${entry.verdict === null ? "no verdict" : VERDICT_LABELS[entry.verdict]}**`,
+        `**${entry.roleName}: ${verdictLabel(entry)}**`,
         [
-          "| Area | Risk | Evidence |",
+          "| Area | Rating | Evidence |",
           "| --- | --- | --- |",
           ...GUARD_AREAS.map((area) => {
             const rating = entry.ratings.find((candidate) => candidate.area === area);
@@ -339,15 +359,17 @@ export const pullRequestNotes = (input: {
               evidence.length <= MAX_GUARD_PR_EVIDENCE_LENGTH
                 ? evidence
                 : "See the Guard review for evidence.";
-            return `| ${AREA_LABELS[area]} | ${rating?.risk ?? "unknown"} | ${publishedEvidence} |`;
+            return `| ${AREA_LABELS[area]} | ${ratingLabel(rating?.risk ?? "unknown")} | ${publishedEvidence} |`;
           }),
         ].join("\n"),
       );
       continue;
     }
-    const lines = [
-      `**${entry.roleName}:** ${entry.verdict === null ? "no verdict" : VERDICT_LABELS[entry.verdict]}. ${cell(entry.summary)}`,
-    ];
+    const summary = tableCell(entry.summary);
+    const published =
+      summary.length <= summaryBudget ? summary : "See the reviewer thread for the full summary.";
+    summaryBudget -= published.length;
+    const lines = [`**${entry.roleName}:** ${verdictLabel(entry)}. ${published}`];
     const rejected = input.reviews
       .filter((candidate) => candidate.roleId === entry.roleId)
       .flatMap((candidate) => candidate.responses)
@@ -397,7 +419,11 @@ export const findingsReportSchema = (role: AgentRole): JsonSchema => ({
       enum: ["meets", "gaps"],
       description: "meets: nothing blocks. gaps: at least one blocking finding.",
     },
-    summary: { type: "string", description: "Your verdict in two or three sentences." },
+    summary: {
+      type: "string",
+      description:
+        "Your verdict within your role's scope, in one or two complete sentences for the pull request.",
+    },
     ...(role.kind === "critic"
       ? {
           requirements: {

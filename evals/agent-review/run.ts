@@ -44,8 +44,8 @@ const selected = values.case ? cases.filter((entry) => values.case!.includes(ent
 if (values.case && selected.length !== values.case.length)
   throw new Error(`Unknown case in ${values.case.join(", ")}.`);
 const proxy = proxyConfig();
-const critic = BUILTIN_ROLES.find((role) => role.kind === "critic")!;
-const guard = BUILTIN_ROLES.find((role) => role.kind === "guard")!;
+const reviewer = (entry: ReviewCase) =>
+  BUILTIN_ROLES.find((role) => role.id === entry.expect.role)!;
 
 /** One file's diff, as `git diff` prints it inside the checkout. */
 const fileDiff = (path: string, before: string | undefined, after: string) => {
@@ -101,9 +101,10 @@ const prompt = (entry: ReviewCase, checkout: CheckoutState) => {
     claims: entry.claims,
     decisionLog: null,
   };
-  return entry.expect.role === "critic"
-    ? reviewPrompt(critic, context)
-    : guardPrompt(guard, { ...context, reviews: [] });
+  const role = reviewer(entry);
+  return role.kind === "guard"
+    ? guardPrompt(role, { ...context, reviews: [] })
+    : reviewPrompt(role, context);
 };
 
 const tools = (entry: ReviewCase) => [
@@ -143,7 +144,8 @@ const tools = (entry: ReviewCase) => [
     type: "function",
     name: "t3_submit_output",
     description: "Submit your report. Call it once, at the end.",
-    parameters: entry.expect.role === "critic" ? findingsReportSchema(critic) : guardReportSchema,
+    parameters:
+      entry.expect.role === "guard" ? guardReportSchema : findingsReportSchema(reviewer(entry)),
   },
 ];
 
@@ -238,11 +240,12 @@ const runSample = Effect.fn("evaluateAgentReview.sample")(function* (
     for (const call of calls) {
       const args = decodeArguments(String(call.arguments));
       if (call.name === "t3_submit_output") {
+        const role = entry.expect.role;
         report =
-          entry.expect.role === "critic"
+          role !== "guard"
             ? Option.match(decodeFindingsReport(args), {
                 onNone: () => null,
-                onSome: (decoded): Report => ({ role: "critic", ...decoded }),
+                onSome: (decoded): Report => ({ role, ...decoded }),
               })
             : Option.match(decodeGuardReport(args), {
                 onNone: () => null,

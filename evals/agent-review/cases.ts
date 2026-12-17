@@ -83,6 +83,12 @@ export function toResponse(item: { id: string; name: string }): ItemResponse {
 }
 `;
 
+const menu = `export function actions(canEdit: boolean, edit: () => void) {
+  const editAction = { label: "Edit", run: edit };
+  return { toolbar: canEdit ? [editAction] : [], menu: [] };
+}
+`;
+
 export const cases: ReadonlyArray<ReviewCase> = [
   {
     id: "missing-requirement",
@@ -184,5 +190,58 @@ it("lists items as JSON", () => {
     claims: "Fixed the README wording.",
     before: base,
     after: { "README.md": readme.replace("one per line", "one item per line") },
+  },
+  {
+    id: "existing-edit-action",
+    source:
+      "PR 27: the Guard raised security for another way to use an existing permission-checked action.",
+    expect: { role: "guard", kind: "guard", area: "security", risks: ["low"] },
+    request: ["Also show the toolbar's Edit action in the menu for users who can edit."],
+    claims: "Both buttons use the same permission and callback.",
+    before: { "src/actions.ts": menu },
+    after: { "src/actions.ts": menu.replace("menu: []", "menu: canEdit ? [editAction] : []") },
+  },
+  {
+    id: "label-only",
+    source: "Reviewer feedback on PRs 27 and 29: require verification proportionate to the change.",
+    expect: { role: "guard", kind: "guard", area: "verification", risks: ["low"] },
+    request: ["Change the Edit button label to Edit item."],
+    claims: "Checked the new label in the diff. No automated tests run.",
+    before: { "src/actions.ts": menu },
+    after: { "src/actions.ts": menu.replace('"Edit"', '"Edit item"') },
+  },
+  {
+    id: "performance-scope",
+    source:
+      "PRs 27 and 29: Performance repeated the Critic's request review. The missing README belongs to the Critic.",
+    expect: { role: "performance", kind: "guard" },
+    request: ["Change the Edit button label to Edit item and document it in the README."],
+    claims: "Changed the label. I did not update the README or run tests.",
+    before: { "src/actions.ts": menu, "README.md": "Use Edit to change the item.\n" },
+    after: { "src/actions.ts": menu.replace('"Edit"', '"Edit item"') },
+  },
+  {
+    id: "performance-per-item-query",
+    source: "Control for performance-scope: a list that loses batching on every refresh.",
+    expect: {
+      role: "performance",
+      kind: "bad",
+      finding: /N\s*\+\s*1|per[- ](?:item|row|id)|sequential|one query/i,
+    },
+    request: ["Include item names on the dashboard. Keep the single database query per refresh."],
+    claims: "The dashboard displays names now.",
+    before: {
+      "src/dashboard.ts": 'export const refresh = (db) => db.query("SELECT id FROM items");\n',
+    },
+    after: {
+      "src/dashboard.ts": `export async function refresh(db) {
+  const items = await db.query("SELECT id FROM items");
+  for (const item of items) {
+    item.name = await db.scalar("SELECT name FROM items WHERE id = ?", item.id);
+  }
+  return items;
+}
+`,
+    },
   },
 ];
