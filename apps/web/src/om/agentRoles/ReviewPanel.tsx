@@ -42,7 +42,7 @@ const AREA_LABELS: Record<GuardArea, string> = {
 };
 
 const RISK_LABELS: Record<GuardRisk, string | Msg> = {
-  low: msg({ context: "risk level" })`low`,
+  low: msg({ context: "review verdict" })`Pass`,
   medium: msg({ context: "risk level" })`medium`,
   high: msg({ context: "risk level" })`high`,
   unknown: msg({ context: "risk level" })`unknown`,
@@ -109,7 +109,9 @@ function useVerdictLabel() {
     if (entry.status === "cancelled") return gt`Stopped`;
     switch (entry.verdict) {
       case "meets":
-        return gt`Meets the request`;
+        return entry.roleKind === "reviewer"
+          ? gt({ context: "review verdict" })`Pass`
+          : gt`Meets the request`;
       case "gaps":
         return gt`Found gaps`;
       case "ship":

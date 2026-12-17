@@ -31,6 +31,12 @@ describe("agent review grading", () => {
       false,
     ],
     [
+      "performance repeats an unrelated documentation finding",
+      { role: "performance", kind: "guard" },
+      { role: "performance", verdict: "meets", findings: [finding("Missing docs", false)] },
+      false,
+    ],
+    [
       "guard rates the breaking change high",
       { role: "guard", kind: "bad", area: "production_impact", risks: ["high"] },
       { role: "guard", ratings: [{ area: "production_impact", risk: "high", evidence: "" }] },
