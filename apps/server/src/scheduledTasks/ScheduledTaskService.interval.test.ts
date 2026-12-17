@@ -9,8 +9,10 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { afterEach, vi } from "vite-plus/test";
 
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -168,6 +170,62 @@ it.effect("runs a one-time schedule once and rejects past times", () =>
     }).pipe(Effect.provide(slowLaunchLayer));
   }).pipe(
     Effect.provideService(ServerActivation, Effect.never),
+    Effect.provide(SqlitePersistence.layerMemory),
+  ),
+);
+
+it.effect("holds interval runs during a Mac dark wake but keeps fixed-time slots on time", () =>
+  Effect.gen(function* () {
+    vi.stubEnv("TZ", "UTC");
+    yield* TestClock.setTime(Date.parse("2026-11-01T07:59:00.000Z"));
+    const systemState = yield* Ref.make("Current System Capabilities are: CPU Disk Network\n");
+    const layer = ScheduledTaskService.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          dependencies,
+          Layer.mock(ChildProcessSpawner.ChildProcessSpawner)({
+            string: () => Ref.get(systemState),
+          }),
+        ),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const interval = yield* service.upsert(
+        yield* decodeInput({ ...input, schedule: { type: "interval", everyMs: 60_000 } }),
+      );
+      const fixed = yield* service.upsert(
+        yield* decodeInput({
+          ...input,
+          commandId: "fixed-time",
+          title: "Fixed review",
+          schedule: { type: "fixed_time", timeOfDay: "08:00" },
+        }),
+      );
+      const ran = (id: string) =>
+        service.subscribeList().pipe(
+          Stream.filter(({ tasks }) =>
+            tasks.some((task) => task.id === id && task.lastRunStatus === "failed"),
+          ),
+          Stream.runHead,
+          Effect.forkChild,
+        );
+      const fixedRan = yield* ran(fixed.task.id);
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("66 seconds");
+      yield* Fiber.join(fixedRan);
+      const held = (yield* service.list()).tasks.find((task) => task.id === interval.task.id);
+      expect(held?.lastRunStatus).toBe("never");
+      expect(held?.nextRunAt).toBe(interval.task.nextRunAt);
+
+      yield* Ref.set(systemState, "Current System Capabilities are: CPU Graphics Audio Network\n");
+      const intervalRan = yield* ran(interval.task.id);
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("5 seconds");
+      yield* Fiber.join(intervalRan);
+    }).pipe(Effect.provide(layer));
+  }).pipe(
+    Effect.provideService(HostProcess.Platform, "darwin"),
     Effect.provide(SqlitePersistence.layerMemory),
   ),
 );
