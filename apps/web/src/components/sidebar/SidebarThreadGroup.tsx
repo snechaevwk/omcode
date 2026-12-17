@@ -183,6 +183,7 @@ export function SidebarThreadGroup(props: {
   outline: Outline;
   canEdit: boolean;
   canSettle: boolean;
+  showSettle: boolean;
   canPin: boolean;
   /** Pins the threads under the heading, or in Pinned unpins every pinned thread of the group. */
   onPin: (outlineId: string) => void;
@@ -423,10 +424,12 @@ export function SidebarThreadGroup(props: {
               {section === "pinned" ? <T>Unpin group</T> : <T>Pin group</T>}
             </MenuItem>
           ) : null}
-          <MenuItem disabled={!props.canSettle} onClick={props.onSettle}>
-            {settled ? <Undo2Icon /> : <CircleCheckIcon />}
-            {settled ? <T>Reopen group</T> : <T>Settle group</T>}
-          </MenuItem>
+          {props.showSettle ? (
+            <MenuItem disabled={!props.canSettle} onClick={props.onSettle}>
+              {settled ? <Undo2Icon /> : <CircleCheckIcon />}
+              {settled ? <T>Reopen group</T> : <T>Settle group</T>}
+            </MenuItem>
+          ) : null}
           {snoozed ? (
             <MenuItem disabled={!props.canSettle} onClick={props.onWake}>
               <AlarmClockOffIcon />

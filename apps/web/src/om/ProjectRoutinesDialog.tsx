@@ -1,9 +1,9 @@
 /**
  * Per-project Routines (OM Code fork feature): the project's scheduled tasks,
- * each run starting a thread the sidebar lists under the project's Routines.
+ * with threads they start listed under the project's Routines.
  * Reuses the scheduled task engine and editor; only the framing is ours.
  */
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { omThreadStateOf, type OmThreadState } from "@t3tools/client-runtime/om-thread-states";
@@ -16,6 +16,7 @@ import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
   type ScheduledTask,
+  type ScheduledTaskId,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import {
@@ -26,13 +27,14 @@ import {
   PlusIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useClientSettings } from "~/hooks/useSettings";
 import { msg, T, useGT, useMessages, useLocale, Var } from "gt-react";
 import { create } from "zustand";
 
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { ScheduledRelativeLabel } from "~/components/settings/ScheduledRelativeLabel";
+import { ScheduledTaskEditButton } from "~/components/settings/ScheduledTaskEditButton";
 import {
   ScheduledTaskEditorDialog,
   scheduledTasksListAtom,
@@ -76,6 +78,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 
 import { OM_THREAD_STATE_CLASS_NAME } from "./SidebarProjectGroupHeader";
 import { ScheduledTaskRunState } from "./ScheduledTaskRunState";
+import { routineIndexAtom } from "./routineThreads";
 
 interface ProjectRoutinesRequest {
   /** The Settings project key, which scopes both the list and the editor. */
@@ -83,14 +86,44 @@ interface ProjectRoutinesRequest {
   readonly title: string;
 }
 
-const useRequest = create<{ request: ProjectRoutinesRequest | null; session: number }>(() => ({
+type RoutineRequest =
+  | ProjectRoutinesRequest
+  | { environmentId: EnvironmentId; task: ScheduledTask };
+
+const useRequest = create<{ request: RoutineRequest | null; session: number }>(() => ({
   request: null,
   session: 0,
 }));
 
-/** Opens the Routines dialog for one project. */
-export function openProjectRoutines(request: ProjectRoutinesRequest) {
+export function openProjectRoutines(request: RoutineRequest) {
   useRequest.setState((state) => ({ request, session: state.session + 1 }));
+}
+
+export function RoutineThreadEditButton({
+  environmentId,
+  taskId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly taskId: ScheduledTaskId;
+}) {
+  const registry = useContext(RegistryContext);
+  const title = useAtomValue(routineIndexAtom(environmentId))?.titles.get(taskId);
+  const canEdit = useAtomValue(serverEnvironment.upsertScheduledTask.permissionAtom(environmentId));
+  if (title === undefined || !canEdit) return null;
+  return (
+    <ScheduledTaskEditButton
+      title={title}
+      onEdit={() => {
+        const query = registry.get(
+          serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+        );
+        const task = AsyncResult.getOrElse(query, () => null)?.tasks.find(
+          (item) => item.id === taskId,
+        );
+        if (task) openProjectRoutines({ environmentId, task });
+      }}
+    />
+  );
 }
 
 function close() {
@@ -106,10 +139,20 @@ export function ProjectRoutinesDialogHost() {
   return (
     <SettingsScopeProvider
       key={session}
-      search={{ project: request.projectKey }}
+      search={
+        "task" in request ? { machine: request.environmentId } : { project: request.projectKey }
+      }
       onChange={ignoreScopeChange}
     >
-      <ProjectRoutinesDialog title={request.title} />
+      {"task" in request ? (
+        <ScheduledTaskEditorDialog
+          initialEnvironmentId={request.environmentId}
+          task={request.task}
+          onClose={close}
+        />
+      ) : (
+        <ProjectRoutinesDialog title={request.title} />
+      )}
     </SettingsScopeProvider>
   );
 }
@@ -190,10 +233,7 @@ function ProjectRoutinesDialog({ title }: { readonly title: string }) {
             </T>
           </DialogTitle>
           <DialogDescription>
-            <T>
-              Prompts that run on a schedule. Each run starts a new thread, listed under Routines in
-              this project.
-            </T>
+            <T>Run a prompt on a schedule in one thread or start a new thread each time.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -338,7 +378,14 @@ function RoutineRow({
   return (
     <li className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="truncate text-sm font-medium">{task.title}</p>
+        <div className="flex items-center gap-1">
+          <p className="truncate text-sm font-medium">{task.title}</p>
+          <ScheduledTaskEditButton
+            title={task.title}
+            disabled={busy || !canOperate}
+            onEdit={onEdit}
+          />
+        </div>
         <p className="text-xs text-muted-foreground">
           {scheduleLabel(
             task.schedule,

@@ -68,6 +68,7 @@ const state = vi.hoisted(() => ({
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
   settings: null as unknown as UnifiedSettings,
   upsert: vi.fn(),
+  setThreadModel: vi.fn(),
 }));
 const secondaryId = EnvironmentId.make("secondary");
 const permissions = new Map<string, Atom.Writable<boolean>>();
@@ -90,7 +91,8 @@ function setup() {
   state.secondary = false;
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]);
   state.settings = DEFAULT_UNIFIED_SETTINGS;
-  state.upsert.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
+  state.upsert.mockReset().mockReturnValue(Effect.succeed({ task }));
+  state.setThreadModel.mockReset().mockReturnValue(Effect.void);
   permissions.clear();
   taskLists.clear();
   permissions.set(environmentId, Atom.make(true));
@@ -114,7 +116,12 @@ function environment() {
     entry: { target: { _tag: "PrimaryConnectionTarget" } },
     connection: { phase: state.connected ? "connected" : "disconnected" },
     serverConfig: state.connected
-      ? { environment: { platform: "linux", capabilities: { oneTimeSchedules: true } } }
+      ? {
+          environment: {
+            platform: "linux",
+            capabilities: { oneTimeSchedules: true, scheduledTaskThreadModes: true },
+          },
+        }
       : null,
   };
 }
@@ -166,6 +173,13 @@ vi.mock(import("../../state/threads"), async (original) => {
   const actual = await original();
   return {
     ...actual,
+    threadEnvironment: {
+      ...actual.threadEnvironment,
+      setModelSelection: {
+        ...actual.threadEnvironment.setModelSelection,
+        run: state.setThreadModel,
+      },
+    },
     threadFamilies: { ...actual.threadFamilies, familyAtom: (() => threadFamilyRead) as never },
   };
 });
@@ -274,6 +288,38 @@ describe("ScheduledTasksSettings", () => {
       expect(state.remove).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
         environmentId,
         input: { id: task.id },
+      }),
+    );
+  });
+
+  it("applies a fresh-session task's model to its destination only after saving", async () => {
+    setupEffortTask();
+    const fresh = { ...task, threadMode: "fresh_session" } as const;
+    state.tasks = [fresh];
+    state.upsert.mockReturnValue(Effect.succeed({ task: fresh }));
+    await using screen = await render(<ScheduledTasksSettings />);
+    const edit = screen.getByRole("button", { name: "Edit Review issues" });
+    await edit.click();
+    await page.getByRole("button", { name: "Bound model", exact: true }).click();
+    await page.getByRole("option", { name: /Plain model/ }).click();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    expect(state.setThreadModel).not.toHaveBeenCalled();
+
+    await edit.click();
+    await page.getByRole("button", { name: "Save task" }).click();
+    await expect.element(edit).toBeVisible();
+    expect(state.setThreadModel).not.toHaveBeenCalled();
+
+    await edit.click();
+    await page.getByRole("button", { name: "Bound model", exact: true }).click();
+    // The task's original model differs from the thread's current one. Re-selecting
+    // the original model is a real change to the thread.
+    await page.getByRole("option", { name: /GPT-5.4/ }).click();
+    await page.getByRole("button", { name: "Save task" }).click();
+    await vi.waitFor(() =>
+      expect(state.setThreadModel).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+        environmentId,
+        input: { threadId: task.threadId, modelSelection: task.modelSelection },
       }),
     );
   });

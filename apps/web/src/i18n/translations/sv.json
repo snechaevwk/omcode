@@ -7980,6 +7980,7 @@
   "6392f9e0f61ae70c": "Inga projekt än",
   "19df05d390e2c3ae": "Visa alla projekt",
   "84fa7d3765db7e84": "Inga trådar än",
+  "946196e49bad6204": "Settled",
   "57f6a7a84e965183": [
     [
       "count",
@@ -9274,7 +9275,7 @@
       "v": "v"
     }
   ],
-  "822bbc9cb655c83e": "Prompts that run on a schedule. Each run starts a new thread, listed under Routines in this project.",
+  "9c9d462489a8779c": "Kör en prompt enligt ett schema i samma tråd eller starta en ny tråd varje gång.",
   "ae43c3d57b78ba13": "Connect the environment this project runs on to manage its routines.",
   "383a231c4080e5fc": "No routines yet",
   "b6ff94dfe433b321": "Create one to run a prompt daily, on weekdays, every few minutes, or once.",
@@ -9298,6 +9299,16 @@
   "f5b66c481aa3e4df": "Redigera",
   "3fe420ed9b5bdb75": "Kör nu",
   "aba29e77e52bca46": "Delete",
+  "93efe2d31392f93f": "Pausad",
+  "1c4e8f979f5fe1f0": "Lyssnar",
+  "ee29435a561b86a5": "Inte schemalagd",
+  "8273d53bd6a6f665": [
+    "Nästa körning ",
+    {
+      "t": "ScheduledRelativeLabel",
+      "i": 1
+    }
+  ],
   "86cc17e181b4d059": ["Routines in ", ["project"]],
   "302d07222bb423de": ["Project actions for ", ["project"]],
   "84f06b152269a680": [["activeCount"], " active of ", ["totalCount"], " runs"],
@@ -9305,7 +9316,6 @@
   "ffeb00dd98bc87fb": "Group threads by project",
   "aed763efb0a6d555": "New thread",
   "06acd5c3fbc29b5a": "Routines",
-  "946196e49bad6204": "Settled",
   "64df60535cc9a898": "Manage routines",
   "84f46bbfb6d142e3": "Input",
   "2ac4581ab9426a1f": "  cached",
@@ -10631,7 +10641,6 @@
   "945aec5c9eb93728": "Pausa uppläsningen",
   "e8390228d598643b": "Läs upp",
   "da71f3e542e592d1": "Förbereder uppläsning",
-  "93efe2d31392f93f": "Pausad",
   "1651b2b4470b3502": "Läser upp",
   "ee5965c6551e270b": "Gå till aktuell plats",
   "3156457de567e2e3": "Uppläsningshastighet",
@@ -19133,8 +19142,6 @@
   "5c31830a0107114a": ["Ta bort ”", ["title"], "”?"],
   "916cac37cfe13e64": "Det går inte att ångra.",
   "b0526919863fa87e": "Kunde inte uppdatera den schemalagda uppgiften",
-  "1c4e8f979f5fe1f0": "Lyssnar",
-  "ee29435a561b86a5": "Inte schemalagd",
   "9eef6c4b1c023fee": ["Aktivera ", ["title"]],
   "8b56e0605e19e3dc": "Schemalagd körning",
   "f0d49fad92e40d2e": "Prompt som skickades till agenten",
@@ -19185,6 +19192,7 @@
   "99799e968e7056d2": "Sökväg till utcheckningen krävs",
   "cab08d42617e77cc": "Ange sökvägen till utcheckningen som ska köras i.",
   "e9cb2528597b7ea5": "Kunde inte spara den schemalagda uppgiften",
+  "c98beb836a09afcf": "Uppgiften sparades, men det gick inte att ändra trådens modell",
   "9c285087ff3b7120": "Redigera uppgift",
   "0bb229440fb631b5": "Ny uppgift",
   "54a91ff60df73f67": "Körs på",
@@ -19194,6 +19202,7 @@
   "855b8ea5de8616f2": "Sökväg till utcheckning",
   "86d681e02962bb29": "Prompt",
   "e5e19dc51cb59522": "Vad ska agenten göra varje gång den här körs?",
+  "6016ce1171d38b2f": "Trådens modell",
   "01782108a7ae1111": [
     ["webhookDenial"],
     " Byt uppgiften till en tid eller ett intervall, eller stäng av den, för att spara den."
@@ -19245,13 +19254,6 @@
   "ce5c81a41b72193a": "Ny uppgift",
   "58d9625d53534eab": "Inga miljöer tillgängliga",
   "5a8eb023f363e0d8": "Anslut en miljö för att hantera schemalagda uppgifter.",
-  "8273d53bd6a6f665": [
-    "Nästa körning ",
-    {
-      "t": "ScheduledRelativeLabel",
-      "i": 1
-    }
-  ],
   "f2a687289f3b3c81": "Leveranser",
   "fdf273ca647a967f": "Ta bort",
   "bb8f728be563f991": [
@@ -19277,6 +19279,7 @@
   "5a3f881a6bc1c4ff": "Skapa en ny worktree",
   "3b91d2c532294f88": "Använd projektets utcheckning",
   "08dfe6dcf5ae8c40": "Använd en specifik utcheckning",
+  "644b849de74d21b8": "Ett modellbyte påverkar alla uppgifter och meddelanden i den här tråden.",
   "038b86fd8ba9a6aa": "Uppgiften använder ett äldre intervall under en minut. När du sparar uppdateras det till minst en minut.",
   "2f3f300a16007bd8": "Schema",
   "ce1b005dfc83db03": "Vid en tid",
@@ -23226,7 +23229,6 @@
   "86b6ca1e884e4f85": "Återställa inbyggda granskare?\nDina ändringar går förlorade. Dina egna granskare finns kvar.",
   "34a54a095c8a1f37": "Det gick inte att återställa",
   "a99fce356277b994": "Det gick inte att spara granskaren",
-  "6016ce1171d38b2f": "Trådens modell",
   "eab5dc9675eb1ce0": "Ny granskare",
   "620ccdc6ae6d95ca": "Granskare kontrollerar huvudagentens ändringar i egna trådar.",
   "731106995021d820": "Duplicera",
