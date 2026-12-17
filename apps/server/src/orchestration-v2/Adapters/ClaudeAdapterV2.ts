@@ -419,6 +419,24 @@ const CLAUDE_SUBAGENT_TRANSCRIPT_LOCATE_ATTEMPTS = 10;
 const BACKGROUND_MOVE_TIMEOUT_MS = 5_000;
 // How long a Stop waits for the CLI to exit before the user is offered Force stop.
 const CLAUDE_STOP_CONFIRM_TIMEOUT_MS = 10_000;
+const HOST_SLEEP_SLICE_MS = 60_000;
+const HOST_SLEEP_TOLERANCE_MS = 10_000;
+
+// Host sleep is not Claude silence. Timers fire late on wake (macOS, Windows) or pause while the
+// wall clock jumps (Linux); either overruns a short slice, which restarts the whole wait.
+const sleepWhileHostAwake = Effect.fn("ClaudeAdapterV2.sleepWhileHostAwake")(function* (
+  millis: number,
+) {
+  let remaining = millis;
+  while (remaining > 0) {
+    const slice = Math.min(remaining, HOST_SLEEP_SLICE_MS);
+    const startedAt = yield* Clock.currentTimeMillis;
+    yield* Effect.sleep(slice);
+    const elapsed = (yield* Clock.currentTimeMillis) - startedAt;
+    remaining = elapsed > slice + HOST_SLEEP_TOLERANCE_MS ? millis : remaining - slice;
+  }
+});
+
 // A wake turn waits at most this long for the CLI to apply a changed model selection.
 const CLAUDE_LIVE_SELECTION_TIMEOUT_MS = 10_000;
 // Matches the stderr tail the SDK keeps for a CLI it spawns itself.
@@ -3354,6 +3372,21 @@ function isClaudeGoalAcknowledgement(message: SDKMessage): boolean {
   return text.startsWith(CLAUDE_GOAL_SET_PREFIX) || text.startsWith("Goal cleared: ");
 }
 
+/**
+ * After host sleep cuts a reply, the CLI keeps what arrived and carries on; this notice matters
+ * only when the turn ends on it.
+ */
+function isClaudeSleepMidResponseNotice(message: SDKMessage): boolean {
+  return (
+    message.type === "assistant" &&
+    message.parent_tool_use_id === null &&
+    message.message.model === "<synthetic>" &&
+    textFromClaudeContent(message.message.content)
+      .trim()
+      .startsWith("API Error: Your computer went to sleep mid-response.")
+  );
+}
+
 const providerGoalsEqual = Schema.toEquivalence(Schema.NullOr(OrchestrationV2ProviderGoal));
 
 function normalizeClaudeResultText(text: string): string {
@@ -6030,6 +6063,7 @@ interface ActiveClaudeTurnContext {
     } | null;
     // The CLI repeats a notice that ends a prompt as the turn's result text.
     noticeTexts: Set<string>;
+    heldSleepNotice: { readonly nativeItemId: string; readonly text: string } | null;
   };
   readonly reasoning: {
     messageId: string | null;
@@ -12575,7 +12609,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               context.unansweredRequestSince = since;
               const previousWatch = context.unansweredRequestWatch;
               // Only the wait is interruptible: a fired failure runs on its own fiber.
-              context.unansweredRequestWatch = yield* Effect.sleep(PROVIDER_RETRY_BUDGET_MS).pipe(
+              context.unansweredRequestWatch = yield* sleepWhileHostAwake(
+                PROVIDER_RETRY_BUDGET_MS,
+              ).pipe(
                 Effect.andThen(
                   failUnansweredRequest(context, since).pipe(Effect.forkIn(sessionScope)),
                 ),
@@ -13115,7 +13151,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               previous?.itemOrdinal ??
               (yield* resolveItemOrdinal(context, `terminal-failure:${context.providerTurnId}`));
             // Only the wait is interruptible: a fired failure runs on its own fiber.
-            const expiryWatch = yield* Effect.sleep(PROVIDER_RETRY_BUDGET_MS).pipe(
+            const expiryWatch = yield* sleepWhileHostAwake(PROVIDER_RETRY_BUDGET_MS).pipe(
               Effect.andThen(
                 failExpiredProviderRetry(context, updatedAt).pipe(Effect.forkIn(sessionScope)),
               ),
@@ -13724,6 +13760,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           const assistantText = assistantTextFromSdkMessage(message);
           if (message.type === "assistant" && assistantParentToolUseId === null) {
             context.assistant.lastReply = streamedSnapshotReply;
+            context.assistant.heldSleepNotice = null;
           }
           if (
             assistantText !== null &&
@@ -13759,6 +13796,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             // The CLI repeats a local command's output as the turn's result text.
             if (assistantText !== null) {
               context.assistant.noticeTexts.add(normalizeClaudeResultText(assistantText.text));
+            }
+            return;
+          }
+          if (isClaudeSleepMidResponseNotice(message)) {
+            if (assistantText !== null) {
+              context.assistant.noticeTexts.add(normalizeClaudeResultText(assistantText.text));
+              context.assistant.heldSleepNotice = assistantText;
             }
             return;
           }
@@ -13958,6 +14002,23 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     failureHint,
                     usageLimited,
                   );
+            // The turn ended on the notice only if its result repeats it; a recovered answer can
+            // arrive in the result alone. A failed result already carries the notice's text.
+            const heldSleepNotice = context.assistant.heldSleepNotice;
+            context.assistant.heldSleepNotice = null;
+            if (
+              heldSleepNotice !== null &&
+              !interrupted &&
+              resultFailure === null &&
+              resultText !== null &&
+              normalizeClaudeResultText(resultText.text) ===
+                normalizeClaudeResultText(heldSleepNotice.text)
+            ) {
+              const startedAt = yield* emitAssistantTextArtifacts({ context, ...heldSleepNotice });
+              if (startedAt !== undefined) {
+                context.assistant.lastReply = { ...heldSleepNotice, startedAt };
+              }
+            }
             const resultResetAt =
               resultFailure?.class === "usage_limit" ? resultFailure.resetAt : null;
             // An untyped rejection without a reset is the gateway's own 429; its text names the reset.
@@ -15803,6 +15864,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 streamItems: new Map(),
                 lastReply: null,
                 noticeTexts: new Set(),
+                heldSleepNotice: null,
               },
               reasoning: {
                 messageId: null,

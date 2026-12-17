@@ -55,6 +55,7 @@ import {
 import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
 import { assert, describe, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -64,6 +65,7 @@ import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Latch from "effect/Latch";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
@@ -14614,6 +14616,136 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           ),
         ),
       ),
+  );
+
+  // regression: a turn failed as "Claude sent nothing for 10 minutes" right after a closed laptop woke
+  it.effect("does not count host sleep as Claude silence", () =>
+    Effect.gen(function* () {
+      const testClock = yield* TestClock.testClockWith(Effect.succeed);
+      const awake = yield* Latch.make(true);
+      // macOS timers count sleep and fire on the first tick after wake.
+      const hostClock: TestClock.TestClock = {
+        ...testClock,
+        currentTimeMillisUnsafe: () => testClock.currentTimeMillisUnsafe(),
+        currentTimeMillis: Effect.sync(() => testClock.currentTimeMillisUnsafe()),
+        sleep: (duration) => testClock.sleep(duration).pipe(Effect.andThen(awake.await)),
+      };
+      yield* Effect.gen(function* () {
+        const harness = yield* makeWakeHarness;
+        const surfaced = () =>
+          harness.terminalEvents().length > 0 ||
+          harness.events.some(
+            (event) => event.type === "turn_item.updated" && event.turnItem.type === "error",
+          );
+        yield* harness.runtime.startTurn(
+          makeClaudeTestTurnInput({
+            threadId: harness.threadId,
+            providerThread: harness.providerThread,
+            now: yield* DateTime.now,
+            attemptId: RunAttemptId.make("attempt-claude-host-sleep"),
+            text: "start again",
+            attachments: [],
+          }),
+        );
+        for (const [index, state] of (["queued", "started"] as const).entries()) {
+          yield* harness.offerAndWait(
+            claudeSdkFrame({
+              type: "command_lifecycle",
+              command_uuid: harness.promptUuid(0),
+              state,
+              uuid: `00000000-0000-4000-8000-00000000080${index}`,
+              session_id: WAKE_NATIVE_SESSION,
+            }),
+          );
+        }
+        yield* TestClock.adjust("5 minutes");
+        yield* awake.close;
+        yield* TestClock.adjust("2 hours");
+        yield* awake.open;
+        yield* TestClock.adjust("9 minutes");
+        yield* yieldTicks(50);
+        assert.isFalse(surfaced(), "a turn was failed as silent right after the host woke");
+
+        yield* TestClock.adjust("1 hour");
+        yield* yieldTicks(50);
+        assert.isTrue(surfaced(), "silence while the host was awake surfaced nothing");
+      }).pipe(Effect.provideService(Clock.Clock, hostClock));
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
+  // regression: Claude's sleep notice stayed in the conversation after Claude carried on
+  it.effect.each([
+    { case: "hides it once Claude carries on", reply: "frame" },
+    { case: "hides it when the answer arrives only in the result", reply: "result" },
+    { case: "keeps it when the turn ends on it", reply: "none" },
+  ] as const)("Claude's mid-response sleep notice: $case", ({ reply }) =>
+    Effect.gen(function* () {
+      const harness = yield* makeWakeHarness;
+      yield* harness.runtime.startTurn(
+        makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make("attempt-claude-sleep-notice"),
+          text: "start again",
+          attachments: [],
+        }),
+      );
+      const notice =
+        "API Error: Your computer went to sleep mid-response. The response above may be incomplete.";
+      yield* Queue.offer(
+        harness.sdkMessages,
+        makeAssistantTextFrame({
+          uuid: "00000000-0000-4000-8000-000000000810",
+          text: notice,
+          model: "<synthetic>",
+        }),
+      );
+      if (reply === "frame") {
+        yield* Queue.offer(
+          harness.sdkMessages,
+          makeAssistantTextFrame({
+            uuid: "00000000-0000-4000-8000-000000000811",
+            text: "Recovered",
+          }),
+        );
+      }
+      yield* Queue.offer(
+        harness.sdkMessages,
+        makeResultFrame({
+          uuid: "00000000-0000-4000-8000-000000000812",
+          result: reply === "none" ? notice : "Recovered",
+        }),
+      );
+      const terminal = yield* Queue.take(harness.terminalReceipts);
+      assert.equal(terminal.status, "completed");
+      const displayed = new Map(
+        harness.events.flatMap((event) =>
+          event.type === "turn_item.updated" && event.turnItem.type === "assistant_message"
+            ? [[event.turnItem.id, event.turnItem.text] as const]
+            : [],
+        ),
+      );
+      assert.deepEqual([...displayed.values()], reply === "none" ? [notice] : ["Recovered"]);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
   );
 
   // regression: #17531 a mod that holds a tool behind a focused pane must fail the turn, not hang it

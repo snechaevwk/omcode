@@ -49,8 +49,10 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { hostInDarkWake } from "../background/darkWake.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Metrics from "../observability/Metrics.ts";
@@ -538,6 +540,8 @@ export const layer = Layer.effect(
     const readWebhookOrigin = yield* ScheduledTaskWebhookOrigin;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
     const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
+    const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
+    const darkWake = Option.isSome(spawner) ? hostInDarkWake(spawner.value) : Effect.succeed(false);
     // A folder that is not a Git repository, Scratch included, cannot hold a worktree.
     // Checked at fire time too: rows saved before this fallback, or whose folder has
     // since stopped being a repository, still carry a worktree strategy. Selected tracked
@@ -1569,8 +1573,14 @@ export const layer = Layer.effect(
         const tasks = yield* listDueTasks(now).pipe(
           Effect.mapError((cause) => taskError("Could not list schedule tasks.", { cause })),
         );
+        // A run started in a dark wake stalls when the Mac sleeps again seconds later, so interval
+        // and one-time tasks wait for the next full wake. Fixed-time slots keep their grace period.
+        const waitsForWake = (task: ScheduledTask) => task.schedule.type !== "fixed_time";
+        const asleep = tasks.some(waitsForWake) && (yield* darkWake);
         const due = tasks.flatMap((task) =>
-          task.nextRunAt === null ? [] : [{ task, dueAt: DateTime.makeUnsafe(task.nextRunAt) }],
+          task.nextRunAt === null || (asleep && waitsForWake(task))
+            ? []
+            : [{ task, dueAt: DateTime.makeUnsafe(task.nextRunAt) }],
         );
         yield* Effect.forEach(
           due,
