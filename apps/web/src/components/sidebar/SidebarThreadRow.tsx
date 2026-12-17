@@ -159,6 +159,7 @@ import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { ThreadUsageBreakdown, ThreadUsageInline } from "~/om/threadUsage";
+import { RoutineThreadEditButton } from "~/om/ProjectRoutinesDialog";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
@@ -1290,7 +1291,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     (["top", "middle", "bottom"] as const).some((line) =>
       props.layout[line].some((token) => token.id === "title" && token.form === "wrap"),
     );
-  const title = isRenaming ? (
+  const titleFlex = sidebarRowItemFlexClassName(
+    { id: "title", form: null, key: "title" },
+    titleStretches,
+  );
+  const titleContent = isRenaming ? (
     <ThreadRenameInput
       title={renamingTitle}
       onTitleChange={onRenameTitleChange}
@@ -1308,7 +1313,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
       className={cn(
         "min-w-0 text-start text-xs/5 transition-opacity motion-reduce:transition-none",
-        sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
+        !thread.scheduledTaskId && titleFlex,
         shouldRecede ? "font-normal" : "font-medium",
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
@@ -1340,6 +1345,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       ) : null}
     </span>
   );
+
+  const title =
+    !isRenaming && thread.scheduledTaskId ? (
+      <span className={cn("flex items-center gap-1", titleFlex)}>
+        {titleContent}
+        <RoutineThreadEditButton
+          environmentId={thread.environmentId}
+          taskId={thread.scheduledTaskId}
+        />
+      </span>
+    ) : (
+      titleContent
+    );
 
   const prBadgeShape = useSharedThreadPullRequestBadge(
     thread.environmentId,

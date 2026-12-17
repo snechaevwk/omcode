@@ -149,6 +149,8 @@ export interface DraftState {
   readonly startFromOrigin: boolean;
   readonly existingWorktreePath: string;
   readonly modelSelection: ModelSelection | null;
+  /** Only an explicit pick for the current destination may change a live thread. */
+  readonly threadModelSelection?: ModelSelection | undefined;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
   readonly gateScript: string;
@@ -387,6 +389,7 @@ export function unbindDraftFromThread(draft: DraftState): DraftState {
   return {
     ...draft,
     threadId: "",
+    threadModelSelection: undefined,
     ...(draft.workspaceMode === "root"
       ? { workspaceMode: "worktree" as const, startFromOrigin: true }
       : {}),
@@ -405,6 +408,7 @@ export function changeDraftProject(
       ...draft,
       projectId,
       threadId: saved.threadId,
+      threadModelSelection: undefined,
       baseRef: "",
       existingWorktreePath: "",
     };

@@ -262,6 +262,7 @@ import {
   SidebarProjectSectionToggle,
 } from "~/om/SidebarProjectGroupHeader";
 import { openProjectRoutines } from "~/om/ProjectRoutinesDialog";
+import { canSettleRun, useRoutineDestinations } from "~/om/routineThreads";
 import { useProjectGroupCommands } from "./settings/useProjectGroupCommands";
 
 const EMPTY_OM_COUNTS = countThreadStates([]);
@@ -774,6 +775,7 @@ function useSidebarThreads(input: {
     visibleSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
+    orderedThreads,
     orderedThreadKeys: orderedThreads.map(threadShellKey),
     threadByKey: new Map(orderedThreads.map((thread) => [threadShellKey(thread), thread] as const)),
     settledThreadKeys: new Set(settledThreads.map(threadShellKey)),
@@ -1600,6 +1602,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
+    orderedThreads,
     orderedThreadKeys: allOrderedThreadKeys,
     threadByKey,
     settledThreadKeys,
@@ -1642,6 +1645,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     omGroupedSettledExpanded,
   });
 
+  const routineDestinations = useRoutineDestinations(
+    isSearchingThreads ? searchableThreads : orderedThreads,
+  );
   const setThreadGroups = useSetThreadGroups();
   const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
     useSidebarOutlines({
@@ -2012,6 +2018,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   ) => {
     void (async () => {
       const threadKey = scopedThreadKey(threadRef);
+      const thread = threadByKeyRef.current.get(threadKey) ?? readThreadShell(threadRef);
+      if (thread && !canSettleRun(thread)) return;
       if (settlingThreadKeysRef.current.has(threadKey)) return;
       settlingThreadKeysRef.current.add(threadKey);
       const navigateAfterSettle = planForwardNavigation(threadKey, opts.coSettlingKeys);
@@ -2058,10 +2066,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this sidebar's list order in the module-level advanceToNextThread registry
   useEffect(() => registerAdvanceToNextThread(planNextThreadStable), [planNextThreadStable]);
   const settleThreads = (threadKeys: readonly string[]) => {
-    const coSettlingKeys = new Set(threadKeys);
-    for (const threadKey of threadKeys) {
+    const coSettlingKeys = new Set(
+      threadKeys.filter((key) => {
+        const thread = threadByKeyRef.current.get(key);
+        return thread && thread.settledOverride !== "settled" && canSettleRun(thread);
+      }),
+    );
+    for (const threadKey of coSettlingKeys) {
       const thread = threadByKeyRef.current.get(threadKey);
-      if (!thread || thread.settledOverride === "settled") continue;
+      if (!thread) continue;
       attemptSettle(scopeThreadRef(thread.environmentId, thread.id), { coSettlingKeys });
     }
   };
@@ -2260,6 +2273,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return (
           thread !== undefined &&
           sectionByThreadKeyRef.current.get(key) === originSection &&
+          (action !== "settle" || canSettleRun(thread)) &&
           serverConfigs.has(thread.environmentId)
         );
       };
@@ -2707,7 +2721,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeSection: source,
       activePinned: thread.pinnedAt != null,
       activeSettled: thread.settledOverride === "settled",
-      supportsSettlement: serverConfigs.has(thread.environmentId),
+      supportsSettlement:
+        serverConfigs.has(thread.environmentId) && canSettleRun(thread, routineDestinations),
       target,
       pinnedOrder: pinnedKeys,
       pinnedKeysById,
@@ -3029,7 +3044,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return thread ? [thread] : [];
       });
       const settlingThreads = selectedThreads.filter(
-        (thread) => thread.settledOverride !== "settled",
+        (thread) => thread.settledOverride !== "settled" && canSettleRun(thread),
       );
       const canSnoozeSelection = selectedThreads.every(
         (thread) =>
@@ -3096,11 +3111,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     },
                   ]
                 : []),
-              {
-                id: "settle",
-                label: gt`Settle (${{ count: settlingThreads.length }})`,
-                disabled: settlingThreads.length === 0 || !canOperateThreads(settlingThreads, true),
-              },
+              ...(settlingThreads.length > 0
+                ? [
+                    {
+                      id: "settle",
+                      label: gt`Settle (${{ count: settlingThreads.length }})`,
+                      disabled: !canOperateThreads(settlingThreads, true),
+                    },
+                  ]
+                : []),
               ...(markUnreadThreads.length > 0
                 ? [
                     {
@@ -3153,7 +3172,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   const current = threadByKeyRef.current.get(
                     scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
                   );
-                  return current && current.settledOverride !== "settled" ? [current] : [];
+                  return current && current.settledOverride !== "settled" && canSettleRun(current)
+                    ? [current]
+                    : [];
                 })
               : selectedThreads;
       if (clicked.value === "settle" && actionTargets.length === 0) return;
@@ -3416,7 +3437,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
                 : {}),
               supports: {
-                settlement: configLoaded,
+                settlement: configLoaded && canSettleRun(thread),
                 snooze: configLoaded,
                 pinning: configLoaded,
                 titleRegeneration: configLoaded,
@@ -4008,7 +4029,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 ? "unsettle"
                                 : "settle"
                           }
-                          settlementSupported={serverConfigs.has(thread.environmentId)}
+                          settlementSupported={
+                            serverConfigs.has(thread.environmentId) &&
+                            canSettleRun(thread, routineDestinations)
+                          }
                           snoozeSupported={serverConfigs.has(thread.environmentId)}
                           pinningSupported={serverConfigs.has(thread.environmentId)}
                           multiplePullRequestsSupported={serverConfigs.has(thread.environmentId)}
@@ -4108,6 +4132,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             outline={outline}
                             canEdit={canOperateThreads(outline.members)}
                             canSettle={canOperateThreads(outline.members, true)}
+                            showSettle={outline.members.some((member) =>
+                              canSettleRun(member, routineDestinations),
+                            )}
                             canPin={
                               pinTargets.length > 0 &&
                               pinTargets.every((member) =>

@@ -25,6 +25,7 @@ import {
 import { type ReactNode, useRef, useState } from "react";
 import type {
   EnvironmentId,
+  ModelSelection,
   OrchestrationV2ThreadLaunchWorkspaceStrategy,
   ProjectId,
   ScheduledTask,
@@ -69,6 +70,7 @@ import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { ScheduledRelativeLabel } from "./ScheduledRelativeLabel";
+import { ScheduledTaskEditButton } from "./ScheduledTaskEditButton";
 import {
   useEnvironment,
   useEnvironmentHttpBaseUrl,
@@ -86,8 +88,9 @@ import { environmentAtomList, environmentIdsKey } from "../../state/environmentA
 import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
-import { threadFamilies } from "../../state/threads";
+import { threadEnvironment, threadFamilies } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { PageEmptyState, PageEmptyTile, PageEmptyTiles } from "../PageEmptyState";
@@ -127,7 +130,7 @@ import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "..
 import { Skeleton } from "../ui/skeleton";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
-import { createModelSelection } from "@t3tools/shared/model";
+import { createModelSelection, modelSelectionsEqual } from "@t3tools/shared/model";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
@@ -974,7 +977,16 @@ function ScheduledTaskRow({
   };
   return (
     <SettingsRow
-      title={task.title}
+      title={
+        <span className="flex items-center gap-1">
+          <span className="min-w-0 wrap-anywhere">{task.title}</span>
+          <ScheduledTaskEditButton
+            title={task.title}
+            disabled={busy || !canOperate}
+            onEdit={onEdit}
+          />
+        </span>
+      }
       description={<span className="line-clamp-2">{task.prompt}</span>}
       status={
         <div className="flex flex-wrap items-center gap-2">
@@ -1635,6 +1647,10 @@ function ScheduledTaskEditorForm({
   const upsertTask = useAtomCommand(serverEnvironment.upsertScheduledTask, {
     label: "scheduled task upsert",
   });
+  const setThreadModel = useOrchestrationCommand(threadEnvironment.setModelSelection, {
+    label: "scheduled task thread model",
+    reportFailure: false,
+  });
   const webhookDenial = managedCapabilityDenial(
     useManagedPolicy(environmentId),
     "webhookTasks",
@@ -1689,33 +1705,37 @@ function ScheduledTaskEditorForm({
     selectedProject?.id ?? null,
   );
 
-  const firstInstance = instanceEntries[0];
-  const draftSelection = draft.modelSelection;
-  const activeSelection =
-    draftSelection &&
-    instanceEntries.some((entry) => entry.instanceId === draftSelection.instanceId && entry.enabled)
-      ? draftSelection
-      : scheduledTaskDefaultModel(settings, selectedProject ?? null, instanceEntries);
-  const activeInstanceId =
-    activeSelection?.instanceId ?? firstInstance?.instanceId ?? ("" as ProviderInstanceId);
-  const activeModel = activeSelection?.model ?? "";
   const boundThread = useScheduledTaskThread(
     environmentId,
     draft.threadId ? (draft.threadId as ThreadId) : null,
   );
-  // Bound runs use the thread's current model, so the locked picker shows that one.
-  const shownSelection = draft.threadId
-    ? (boundThread?.modelSelection ?? null)
-    : { instanceId: activeInstanceId, model: activeModel };
-  const shownInstanceId = shownSelection?.instanceId ?? activeInstanceId;
-  const shownModel = shownSelection?.model ?? "";
+  const draftSelection = draft.modelSelection;
+  const seedSelection =
+    draftSelection &&
+    instanceEntries.some((entry) => entry.instanceId === draftSelection.instanceId && entry.enabled)
+      ? draftSelection
+      : scheduledTaskDefaultModel(settings, selectedProject ?? null, instanceEntries);
+  const activeSelection = draft.threadId
+    ? (draft.threadModelSelection ?? boundThread?.modelSelection ?? null)
+    : seedSelection;
+  const activeInstanceId =
+    activeSelection?.instanceId ?? instanceEntries[0]?.instanceId ?? ("" as ProviderInstanceId);
+  const activeModel = activeSelection?.model ?? "";
   const activeEntry = instanceEntries.find((entry) => entry.instanceId === activeInstanceId);
   const modelOptionsByInstance = getCustomModelOptionsByInstance(
     settings,
     providers,
-    shownInstanceId,
-    shownModel,
+    activeInstanceId,
+    activeModel,
   );
+  const pickModel = (selection: ModelSelection) => {
+    setDraft((current) =>
+      current.threadId
+        ? { ...current, threadModelSelection: selection }
+        : { ...current, modelSelection: selection },
+    );
+  };
+  const modelDisabled = saving || !connected || !canOperate || (!!draft.threadId && !boundThread);
 
   const reportFailure = (title: string, error: unknown) => {
     toastManager.add(
@@ -1739,7 +1759,8 @@ function ScheduledTaskEditorForm({
       automaticBaseRefLoading
     )
       return;
-    const selection = activeSelection;
+    const selection =
+      draft.threadModelSelection ?? seedSelection ?? boundThread?.modelSelection ?? null;
     if (
       !draft.title.trim() ||
       !draft.prompt.trim() ||
@@ -1821,13 +1842,44 @@ function ScheduledTaskEditorForm({
     submissionPending.current = true;
     setSaving(true);
     const result = await upsertTask({ environmentId, input });
-    setSaving(false);
     if (result._tag === "Failure") {
+      setSaving(false);
       submissionPending.current = false;
       if (!isAtomCommandInterrupted(result)) {
         reportFailure(gt`Could not save scheduled task`, squashAtomCommandFailure(result));
       }
       return;
+    }
+    // Bound runs follow the thread, including after a provider switch in chat. Only change
+    // it after the server accepts this destination, never when saving an unrelated edit.
+    if (
+      draft.threadModelSelection &&
+      (!boundThread ||
+        !modelSelectionsEqual(draft.threadModelSelection, boundThread.modelSelection))
+    ) {
+      const saved = result.value.task;
+      const modelError = gt`Task saved, but the thread model could not be changed`;
+      if (saved.threadId === null || saved.threadId !== draft.threadId) {
+        toastManager.add(stackedThreadToast({ type: "error", title: modelError }));
+        onClose();
+        return;
+      }
+      const changed = await setThreadModel({
+        environmentId,
+        input: { threadId: saved.threadId, modelSelection: draft.threadModelSelection },
+      });
+      if (changed._tag === "Failure") {
+        // A retry must edit the saved task even when the first submission created it.
+        setDraft((current) => ({
+          ...current,
+          editingId: saved.id,
+          savedThreadId: current.threadId,
+        }));
+        setSaving(false);
+        submissionPending.current = false;
+        reportFailure(modelError, squashAtomCommandFailure(changed));
+        return;
+      }
     }
     onClose();
   };
@@ -1855,7 +1907,7 @@ function ScheduledTaskEditorForm({
           <Field label={gt`Runs on`} htmlFor="scheduled-task-environment">
             <Select
               value={environmentId}
-              disabled={task !== null || saving}
+              disabled={draft.editingId !== null || saving}
               onValueChange={(id) => {
                 const next = connectedEnvironments.find((entry) => entry.environmentId === id);
                 if (!next) return;
@@ -1941,7 +1993,9 @@ function ScheduledTaskEditorForm({
             threadMode={draft.threadMode}
             // Without thread modes there is no way back to a new thread each run, so stay read-only.
             disabled={saving || !connected || !offersThreadModes}
-            onSelect={(threadId) => setDraft((current) => ({ ...current, threadId }))}
+            onSelect={(threadId) =>
+              setDraft((current) => ({ ...current, threadId, threadModelSelection: undefined }))
+            }
             onThreadModeChange={
               offersThreadModes
                 ? (threadMode) =>
@@ -2063,14 +2117,13 @@ function ScheduledTaskEditorForm({
             />
           </Field>
 
-          <Field label={gt`Model`}>
+          <Field label={draft.threadId ? gt`Thread model` : gt`Model`}>
             <div className="flex flex-wrap items-center gap-1.5">
               <ProviderModelPicker
                 environmentId={environmentId}
-                // The saved selection only seeds new threads; bound runs ignore it.
-                disabled={saving || !connected || draft.threadId !== ""}
-                activeInstanceId={shownInstanceId}
-                model={shownModel}
+                disabled={modelDisabled}
+                activeInstanceId={activeInstanceId}
+                model={activeModel}
                 lockedProvider={null}
                 instanceEntries={instanceEntries}
                 modelOptionsByInstance={modelOptionsByInstance}
@@ -2079,13 +2132,10 @@ function ScheduledTaskEditorForm({
                 onInstanceModelChange={(instanceId, model) => {
                   if (instanceId === activeSelection?.instanceId && model === activeSelection.model)
                     return;
-                  setDraft((current) => ({
-                    ...current,
-                    modelSelection: createModelSelection(instanceId, model),
-                  }));
+                  pickModel(createModelSelection(instanceId, model));
                 }}
               />
-              {!draft.threadId && activeSelection && activeEntry ? (
+              {activeSelection && activeEntry ? (
                 <TraitsPicker
                   provider={activeEntry.driverKind}
                   models={activeEntry.models}
@@ -2093,17 +2143,19 @@ function ScheduledTaskEditorForm({
                   modelOptions={activeSelection.options ?? []}
                   allowPromptInjectedEffort={false}
                   includePlanAgent={selectsPlanAgent(activeSelection.options)}
-                  disabled={saving || !connected}
+                  disabled={modelDisabled}
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   onModelOptionsChange={(options) =>
-                    setDraft((current) => ({
-                      ...current,
-                      modelSelection: createModelSelection(activeInstanceId, activeModel, options),
-                    }))
+                    pickModel(createModelSelection(activeInstanceId, activeModel, options))
                   }
                 />
               ) : null}
             </div>
+            {draft.threadId ? (
+              <p className="text-sm text-muted-foreground">
+                <T>Changing the model affects all tasks and messages in this thread.</T>
+              </p>
+            ) : null}
           </Field>
 
           <div className="space-y-3">
