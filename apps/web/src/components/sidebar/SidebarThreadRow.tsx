@@ -1202,7 +1202,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // Closing here, not just masking, keeps the menu from reopening when the button returns.
   if (snoozeMenuOpenRaw && !showSnoozeButton) setSnoozeMenuOpen(false);
   const snoozeMenuOpen = snoozeMenuOpenRaw && showSnoozeButton;
-  const hasStatusSlotControls = props.settlementSupported || showSnoozeButton || hasUnsentDraft;
+  const routineEditButton =
+    !isRenaming && thread.scheduledTaskId ? (
+      <RoutineThreadEditButton
+        environmentId={thread.environmentId}
+        taskId={thread.scheduledTaskId}
+      />
+    ) : null;
+  const snoozeButton =
+    variantAction === "settle" && showSnoozeButton ? (
+      <SnoozeMenuButton
+        open={snoozeMenuOpen}
+        onOpenChange={setSnoozeMenuOpen}
+        onSnooze={handleSnoozePreset}
+        timestampFormat={props.timestampFormat}
+        environmentId={thread.environmentId}
+      />
+    ) : null;
   const jumpHintLabel = snoozeMenuOpen ? null : props.jumpLabel;
   const handlePrClick = (event: ReactMouseEvent<HTMLElement>, targetUrl?: string) => {
     const url = targetUrl ?? pr?.url ?? currentLinkedPr?.url;
@@ -1291,11 +1307,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     (["top", "middle", "bottom"] as const).some((line) =>
       props.layout[line].some((token) => token.id === "title" && token.form === "wrap"),
     );
-  const titleFlex = sidebarRowItemFlexClassName(
-    { id: "title", form: null, key: "title" },
-    titleStretches,
-  );
-  const titleContent = isRenaming ? (
+  const title = isRenaming ? (
     <ThreadRenameInput
       title={renamingTitle}
       onTitleChange={onRenameTitleChange}
@@ -1313,7 +1325,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
       className={cn(
         "min-w-0 text-start text-xs/5 transition-opacity motion-reduce:transition-none",
-        !thread.scheduledTaskId && titleFlex,
+        sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
         shouldRecede ? "font-normal" : "font-medium",
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
@@ -1345,19 +1357,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       ) : null}
     </span>
   );
-
-  const title =
-    !isRenaming && thread.scheduledTaskId ? (
-      <span className={cn("flex items-center gap-1", titleFlex)}>
-        {titleContent}
-        <RoutineThreadEditButton
-          environmentId={thread.environmentId}
-          taskId={thread.scheduledTaskId}
-        />
-      </span>
-    ) : (
-      titleContent
-    );
 
   const prBadgeShape = useSharedThreadPullRequestBadge(
     thread.environmentId,
@@ -1818,6 +1817,38 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   })}rem`;
   const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
 
+  const showSweepAction =
+    variantAction === "unsnooze" ? props.snoozeSupported : props.settlementSupported;
+  const hasStatusSlotControls =
+    showSweepAction ||
+    snoozeButton !== null ||
+    routineEditButton !== null ||
+    (variant === "card" && hasUnsentDraft);
+  // A Woke label stays in the layout, or the buttons slide from under the pointer.
+  const keepWokeLabel = variant === "card" ? isWokeStatus && statusInSlot && !pendingSync : isWoke;
+  const controlsTakeRoom =
+    variant === "card" ||
+    variant === "outline" ||
+    snoozeButton !== null ||
+    routineEditButton !== null;
+  // Edit can render nothing when the task is missing or read-only. Only swap out the label for a real button.
+  const statusLabelClassName =
+    hasStatusSlotControls &&
+    !keepWokeLabel &&
+    cn(
+      "group-any-hover/sidebar-row:group-has-[button]/sidebar-status-slot:opacity-0 group-has-[:focus-visible]/sidebar-status-slot:opacity-0",
+      controlsTakeRoom &&
+        "pointer-events-none right-0 group-any-hover/sidebar-row:group-has-[button]/sidebar-status-slot:absolute group-has-[:focus-visible]/sidebar-status-slot:absolute",
+      snoozeMenuOpen && "absolute opacity-0",
+    );
+  const controlsClassName = cn(
+    // Mouse clicks leave Settle focused; focus-within would pin controls over the status label.
+    "pointer-events-none absolute inset-y-0 right-0 flex opacity-0 empty:hidden has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100",
+    (keepWokeLabel || controlsTakeRoom) &&
+      "group-any-hover/sidebar-row:static has-[:focus-visible]:static",
+    snoozeMenuOpen && "pointer-events-auto static opacity-100",
+  );
+
   if (variant !== "card") {
     const outline = variant === "outline";
     const multiline = variant === "folder-multiline" || outline;
@@ -1835,9 +1866,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ? "[contain-intrinsic-size:auto_--spacing(6)]"
           : "[contain-intrinsic-size:auto_--spacing(9)]",
     );
-    // Outline rows show no time, so the hover controls take their own room instead of covering
-    // the traits at the end of the line.
-    const controlsTakeRoom = outline && "group-any-hover/sidebar-row:static";
     return (
       <li
         data-thread-item={threadKey}
@@ -1955,7 +1983,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ) : (
               <span
                 className={cn(
-                  "relative ml-auto flex h-6 shrink-0 items-center justify-end",
+                  "group/sidebar-status-slot relative ml-auto flex h-6 shrink-0 items-center justify-end",
                   !outline && "min-w-8",
                   props.sweepAction !== null && "hidden",
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
@@ -1964,15 +1992,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 <span
                   className={cn(
                     "inline-flex justify-end tabular-nums text-secondary-label transition-opacity",
-                    !isWoke && "group-any-hover/sidebar-row:opacity-0",
-                    // Snooze and Settle are wider than the time, so they take its place instead of
-                    // covering the title. Hidden, it must not take their clicks.
-                    ((variantAction === "settle" && showSnoozeButton) || outline) &&
-                      !isWoke &&
-                      "group-any-hover/sidebar-row:pointer-events-none group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:right-0",
-                    // The open menu takes the row's hover, so it holds the label where hover put it.
-                    // A Woke label stays in the layout, or the buttons slide from under the pointer.
-                    snoozeMenuOpen && !isWoke && "pointer-events-none absolute right-0 opacity-0",
+                    statusLabelClassName,
                   )}
                 >
                   {pendingSync ? (
@@ -2031,68 +2051,43 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     </span>
                   )}
                 </span>
-                {variantAction === "unsnooze" ? (
-                  !props.snoozeSupported ? null : (
-                    <button
-                      type="button"
-                      aria-label={gt`Wake thread now`}
-                      onClick={handleUnsnoozeClick}
-                      onPointerDown={handleActionPointerDown}
-                      className={cn(
-                        "pointer-events-none absolute inset-y-0 right-0 -mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100",
-                        isWoke && "group-any-hover/sidebar-row:static",
-                        controlsTakeRoom,
-                      )}
-                    >
-                      <AlarmClockOffIcon className="mb-px size-3" />
-                    </button>
-                  )
-                ) : !props.settlementSupported &&
-                  (variantAction === "unsettle" || !showSnoozeButton) ? null : variantAction ===
-                  "unsettle" ? (
-                  <SharedTooltipTrigger
-                    side="right"
-                    render={
-                      <button
-                        type="button"
-                        aria-label={gt`Un-settle thread`}
-                        onClick={handleUnsettleClick}
-                        onPointerDown={handleActionPointerDown}
-                        className={cn(
-                          "pointer-events-none absolute inset-y-0 right-0 -mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100",
-                          isWoke && "group-any-hover/sidebar-row:static",
-                          controlsTakeRoom,
-                        )}
-                      />
-                    }
-                    label={
-                      <>
-                        <T>Un-settle thread</T>
-                      </>
-                    }
-                  >
-                    <Undo2Icon className="mb-px size-3.5" />
-                  </SharedTooltipTrigger>
-                ) : (
+                {hasStatusSlotControls ? (
                   <span
                     className={cn(
-                      "pointer-events-none absolute inset-y-0 right-0 -mr-2 flex items-stretch self-stretch opacity-0 transition-opacity has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100",
-                      (isWoke || showSnoozeButton) && "group-any-hover/sidebar-row:static",
-                      controlsTakeRoom,
-                      showSnoozeButton && "has-[:focus-visible]:static",
-                      snoozeMenuOpen && "pointer-events-auto static opacity-100",
+                      controlsClassName,
+                      "items-center self-stretch transition-opacity",
+                      variantAction === "settle" ? "-mr-2" : "-mr-1",
                     )}
                   >
-                    {showSnoozeButton ? (
-                      <SnoozeMenuButton
-                        open={snoozeMenuOpen}
-                        onOpenChange={setSnoozeMenuOpen}
-                        onSnooze={handleSnoozePreset}
-                        timestampFormat={props.timestampFormat}
-                        environmentId={thread.environmentId}
-                      />
-                    ) : null}
-                    {props.settlementSupported ? (
+                    {routineEditButton}
+                    {snoozeButton}
+                    {!showSweepAction ? null : variantAction === "unsnooze" ? (
+                      <button
+                        type="button"
+                        aria-label={gt`Wake thread now`}
+                        onClick={handleUnsnoozeClick}
+                        onPointerDown={handleActionPointerDown}
+                        className="inline-flex h-full cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        <AlarmClockOffIcon className="mb-px size-3" />
+                      </button>
+                    ) : variantAction === "unsettle" ? (
+                      <SharedTooltipTrigger
+                        side="right"
+                        render={
+                          <button
+                            type="button"
+                            aria-label={gt`Un-settle thread`}
+                            onClick={handleUnsettleClick}
+                            onPointerDown={handleActionPointerDown}
+                            className="inline-flex h-full cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                          />
+                        }
+                        label={<T>Un-settle thread</T>}
+                      >
+                        <Undo2Icon className="mb-px size-3.5" />
+                      </SharedTooltipTrigger>
+                    ) : (
                       <SharedTooltipTrigger
                         side="right"
                         render={
@@ -2101,7 +2096,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                             aria-label={gt`Settle thread`}
                             onClick={handleSettleClick}
                             onPointerDown={handleActionPointerDown}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-2 text-xs text-muted-foreground hover:text-foreground"
+                            className="inline-flex h-full cursor-pointer items-center gap-1 rounded-md bg-transparent px-2 text-xs text-muted-foreground hover:text-foreground"
                           />
                         }
                         label={
@@ -2112,9 +2107,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       >
                         <CheckIcon className="size-3" />
                       </SharedTooltipTrigger>
-                    ) : null}
+                    )}
                   </span>
-                )}
+                ) : null}
                 {jumpHintLabel ? <JumpHintBadge label={jumpHintLabel} /> : null}
               </span>
             )}
@@ -2209,19 +2204,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               >
                 <span
                   className={cn(
-                    // With no controls to swap in, the label stays put and hover cannot reflow the title.
-                    !hasStatusSlotControls
-                      ? undefined
-                      : isWokeStatus && statusInSlot && !pendingSync
-                        ? "pointer-events-auto"
-                        : cn(
-                            "pointer-events-none group-has-[:focus-visible]/sidebar-status-slot:absolute group-has-[:focus-visible]/sidebar-status-slot:right-0 group-has-[:focus-visible]/sidebar-status-slot:opacity-0 group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:right-0 group-any-hover/sidebar-row:opacity-0",
-                            // The open menu takes the row's hover, so it holds the label where hover
-                            // put it. A Woke label stays in the layout, or the buttons slide from
-                            // under the pointer.
-                            snoozeMenuOpen && "absolute right-0 opacity-0",
-                          ),
                     "flex items-center self-center justify-self-end tabular-nums text-secondary-label",
+                    statusLabelClassName,
                   )}
                 >
                   {statusInSlot && statusNode !== null ? (
@@ -2231,14 +2215,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ) : null}
                 </span>
                 {hasStatusSlotControls ? (
-                  <span
-                    className={cn(
-                      // Mouse clicks leave Settle focused; focus-within would pin controls over
-                      // the status label after the pointer leaves. Use focus-visible instead.
-                      "pointer-events-none absolute inset-y-0 right-0 flex items-stretch opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:static has-[:focus-visible]:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:static group-any-hover/sidebar-row:opacity-100",
-                      snoozeMenuOpen && "pointer-events-auto static opacity-100",
-                    )}
-                  >
+                  <span className={controlsClassName}>
                     {hasUnsentDraft ? (
                       <SharedTooltipTrigger
                         render={
@@ -2258,15 +2235,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         <XIcon className="size-3.5" />
                       </SharedTooltipTrigger>
                     ) : null}
-                    {showSnoozeButton ? (
-                      <SnoozeMenuButton
-                        open={snoozeMenuOpen}
-                        onOpenChange={setSnoozeMenuOpen}
-                        onSnooze={handleSnoozePreset}
-                        timestampFormat={props.timestampFormat}
-                        environmentId={thread.environmentId}
-                      />
-                    ) : null}
+                    {routineEditButton}
+                    {snoozeButton}
                     {props.settlementSupported ? (
                       <SharedTooltipTrigger
                         side="right"
