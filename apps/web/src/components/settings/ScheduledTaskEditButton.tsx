@@ -27,7 +27,7 @@ export function ScheduledTaskEditButton(props: {
         />
       }
     >
-      <PencilIcon />
+      <PencilIcon className="size-3" />
     </SharedTooltipTrigger>
   );
 }
