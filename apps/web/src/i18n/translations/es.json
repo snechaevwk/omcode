@@ -6800,7 +6800,7 @@
   "61baf378ec5ec79b": "Desfijar proyecto",
   "518bcedca1107e81": "Fijar proyecto",
   "48ac658eee08010e": "Ajustes del proyecto",
-  "cecab46651b1005f": "Project routines",
+  "d6ec31565778f19d": "Automatizaciones del proyecto",
   "7bb1f03cc97c271a": "No se pudo añadir el proyecto",
   "26e917e1e9996511": "Las rutas de estilo Windows solo son compatibles en Windows.",
   "2f2d2f8df1924538": "Las rutas relativas requieren un proyecto activo.",
@@ -7970,7 +7970,7 @@
   "c09ae2eda0c0bdb5": "Esta conexión no puede cambiar uno o más de los hilos seleccionados.",
   "7f1ecb85ce32596b": "No se pudo copiar la rama",
   "373e4ba119612e4e": "No se pudo copiar el ID del hilo",
-  "f90bd14a4e3e6046": "Routines…",
+  "c2a8d5a0ce2978c2": "Automatizaciones…",
   "85b28dc8391592dd": "Rename",
   "c584debc8512cbe6": "Remove project…",
   "98fc8937fe327596": "El título del hilo no puede estar vacío",
@@ -9309,37 +9309,37 @@
   "d3d4906c67de01ee": "Explorador de archivos",
   "3a046338454e5d36": "Archivos",
   "4ca2baf7556ee2af": "Waiting for input",
-  "ebddd0c563a80590": [
-    "Delete routine \"",
+  "53bbc118897fde2d": [
+    "¿Eliminar la automatización «",
     ["title"],
-    "\"?\nIt stops running. Threads it already started stay."
+    "»?\nDejará de ejecutarse. Se conservarán los hilos que ya haya iniciado."
   ],
-  "7c9dedec4484cac1": "Could not update routine",
+  "b2ca78e944d7f42b": "No se pudo actualizar la automatización",
   "658e08b27c9e0eeb": "Última ejecución",
   "5e2eb34bf839f05f": "Runs in",
   "f5c63577e3b049cb": ["Pausar ", ["title"]],
   "12dba92e457057bd": ["Reanudar ", ["title"]],
   "8e922e5211799412": ["Acciones de ", ["title"]],
-  "ea2188c09f0081e2": [
-    "Routines · ",
+  "e8197d6d81303192": [
+    "Automatizaciones · ",
     {
       "i": 1,
       "v": "v"
     }
   ],
   "9c9d462489a8779c": "Programa la ejecución de una instrucción en el mismo hilo o inicia un hilo nuevo cada vez.",
-  "ae43c3d57b78ba13": "Connect the environment this project runs on to manage its routines.",
-  "383a231c4080e5fc": "No routines yet",
+  "0c29d4906c34d571": "Conecta el entorno en el que se ejecuta este proyecto para gestionar sus automatizaciones.",
+  "8fba3b366db17ad6": "Todavía no hay automatizaciones",
   "b6ff94dfe433b321": "Create one to run a prompt daily, on weekdays, every few minutes, or once.",
-  "3b96e2f9532b9da4": "Loading routines…",
-  "8272df41afe18a4d": [
-    "Could not load routines: ",
+  "1059bf468fab1969": "Cargando automatizaciones…",
+  "8fb82cd39825c13e": [
+    "No se pudieron cargar las automatizaciones: ",
     {
       "i": 1,
       "v": "v"
     }
   ],
-  "f25c44f01964f42d": "New routine",
+  "43555442634d50a3": "Nueva automatización",
   "4cb546c7fcd2ea84": [
     "Last run ",
     {
@@ -9361,14 +9361,14 @@
       "i": 1
     }
   ],
-  "86cc17e181b4d059": ["Routines in ", ["project"]],
+  "2385f57c2f752759": ["Automatizaciones en ", ["project"]],
+  "78807d2cfb173b59": "Automatizaciones",
   "302d07222bb423de": ["Project actions for ", ["project"]],
   "84f06b152269a680": [["activeCount"], " active of ", ["totalCount"], " runs"],
-  "22550dcb96412713": "Manage routines",
+  "8a43468eefcc5de1": "Gestionar automatizaciones",
   "ffeb00dd98bc87fb": "Group threads by project",
   "aed763efb0a6d555": "New thread",
-  "06acd5c3fbc29b5a": "Routines",
-  "64df60535cc9a898": "Manage routines",
+  "311479022fa2e7d0": "Gestionar automatizaciones",
   "84f46bbfb6d142e3": "Input",
   "2ac4581ab9426a1f": "  cached",
   "0d0ebe731397aaf5": "Salida",
@@ -10797,9 +10797,7 @@
   ],
   "67571d84e5950239": "Restaurando...",
   "8dc01c69f37e07bb": "Restaurar rama",
-  "b2ca78e944d7f42b": "No se pudo actualizar la automatización",
   "31e1de387cb2bfdf": "No se pudo ejecutar la automatización",
-  "78807d2cfb173b59": "Automatizaciones",
   "3077560fdab78024": "Gestionar tareas programadas",
   "381a989d1c911bf6": ["Editar ", ["title"]],
   "c45431083208136c": ["Ejecutar ", ["title"], " ahora"],
@@ -10813,13 +10811,6 @@
   "768f1e16f55ea307": "en pausa",
   "ac242b57dbfa5259": "Gestionar tareas programadas",
   "d93c0db04f4c8e46": "Editar automatización",
-  "8fb82cd39825c13e": [
-    "No se pudieron cargar las automatizaciones: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "6cfcdea92cfd773f": "Control de versiones",
   "913eaa8bec3d6292": "Para tomar un bloque, pulsa Espacio o Intro. Muévelo con las flechas, suéltalo con Espacio o Intro y cancela con Escape.",
   "aef65e1ba59f67a4": [["item"], " seleccionado."],

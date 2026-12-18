@@ -2134,12 +2134,12 @@ function OpenCommandPaletteDialog(props: {
         });
       },
     });
-    // OM Code: per-project routines.
+    // OM Code: per-project automations.
     actionItems.push({
       kind: "action",
       value: "action:project-routines",
       searchTerms: ["project", "routines", "schedule", "scheduled", "tasks", "automations"],
-      title: gt`Project routines`,
+      title: gt`Project automations`,
       description: contextualProjectGroup.displayName,
       icon: <CalendarClockIcon className={ITEM_ICON_CLASS} />,
       run: openContextualProjectRoutines,

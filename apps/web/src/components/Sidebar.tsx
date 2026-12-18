@@ -608,7 +608,7 @@ function useSidebarThreads(input: {
         };
   const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
     partition;
-  // In grouped mode the Routines section has its own run history; unrelated settled threads
+  // In grouped mode the Automations section has its own run history; unrelated settled threads
   // should not displace runs that are already loaded.
   const settledRoutineThreads =
     omGrouping === null
@@ -1502,7 +1502,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       : { id: "pin", label: gt`Pin project`, icon: "pin" },
                   ]
                 : []),
-              { id: "routines", label: gt`Routines…`, icon: "clock" },
+              { id: "routines", label: gt`Automations…`, icon: "clock" },
               { id: "project-settings", label: gt`Project settings`, icon: "settings" },
             ],
             position,
@@ -1561,7 +1561,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 icon: "pencil",
               },
               ...(singleMember ? [{ id: "copy-path", label: gt`Copy path`, icon: "folder" }] : []),
-              { id: "routines", label: gt`Routines…`, icon: "clock" },
+              { id: "routines", label: gt`Automations…`, icon: "clock" },
               { id: "project-settings", label: gt`Project settings`, icon: "settings" },
               {
                 id: "remove",
