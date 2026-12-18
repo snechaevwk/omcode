@@ -214,9 +214,9 @@ export function SidebarProjectSectionToggle({
   expanded,
   ...buttonProps
 }: Omit<ComponentProps<"button">, "type" | "aria-expanded"> & {
-  count: ReactNode;
+  count?: ReactNode;
   countLabel?: string;
-  expanded: boolean;
+  expanded?: boolean;
 }) {
   return (
     <button
@@ -228,19 +228,25 @@ export function SidebarProjectSectionToggle({
         className,
       )}
     >
-      <ChevronRightIcon
-        aria-hidden
-        className={cn("size-3 shrink-0 transition-transform", expanded && "rotate-90")}
-      />
+      {expanded === undefined ? (
+        <CalendarClockIcon aria-hidden className="size-3 shrink-0" />
+      ) : (
+        <ChevronRightIcon
+          aria-hidden
+          className={cn("size-3 shrink-0 transition-transform", expanded && "rotate-90")}
+        />
+      )}
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      <span className="shrink-0 font-mono tabular-nums" aria-label={countLabel}>
-        {count}
-      </span>
+      {count === undefined ? null : (
+        <span className="shrink-0 font-mono tabular-nums" aria-label={countLabel}>
+          {count}
+        </span>
+      )}
     </button>
   );
 }
 
-/** Row that shows or hides the threads this project's routines started: active runs / all runs. */
+/** Opens the routine list directly when there are no runs to expand. */
 export const SidebarProjectRoutinesToggle = memo(function SidebarProjectRoutinesToggle(props: {
   groupKey: string;
   activeCount: number;
@@ -251,6 +257,15 @@ export const SidebarProjectRoutinesToggle = memo(function SidebarProjectRoutines
 }) {
   const gt = useGT();
   const { groupKey, onToggle, onManage } = props;
+  if (props.totalCount === 0) {
+    return (
+      <li className="list-none">
+        <SidebarProjectSectionToggle aria-haspopup="dialog" onClick={() => onManage(groupKey)}>
+          <T>Routines</T>
+        </SidebarProjectSectionToggle>
+      </li>
+    );
+  }
   return (
     <li className="group/routines relative list-none">
       <SidebarProjectSectionToggle

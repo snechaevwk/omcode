@@ -1,30 +1,45 @@
 import { useAtomValue } from "@effect/atom-react";
+import { scopeProjectRef, scopedProjectKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
 import * as Equal from "effect/Equal";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentAtomList, environmentIdsKey } from "~/state/environmentAtomList";
 import { serverEnvironment } from "~/state/server";
 
-// A run changes timestamps and status frequently. Only a title or binding change matters here.
+// Ignore run timestamps and status so sidebar consumers update only when the index changes.
 export const routineIndexAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.map(serverEnvironment.scheduledTasksLive({ environmentId, input: {} }), (result) => {
     const data = AsyncResult.getOrElse(result, () => null);
     if (!data) return null;
     const titles = new Map<ScheduledTaskId, string>();
     const destinations = new Set<ThreadId>();
+    const projectIds = new Set<ProjectId>();
     for (const task of data.tasks) {
       titles.set(task.id, task.title);
+      projectIds.add(task.projectId);
       if (task.threadId && task.enabled && task.schedule.type !== "once") {
         destinations.add(task.threadId);
       }
     }
-    return { environmentId, titles, destinations };
+    return { environmentId, titles, destinations, projectIds };
   }).pipe(Atom.withEquality(Equal.equals)),
 );
 
 const routineIndexes = environmentAtomList("om-routine-threads", routineIndexAtom);
+
+export function useProjectsWithRoutines(environmentIds: readonly EnvironmentId[]) {
+  const indexes = useAtomValue(routineIndexes(environmentIdsKey(environmentIds)));
+  const projects = new Set<string>();
+  for (const index of indexes) {
+    if (index === null) continue;
+    for (const projectId of index.projectIds) {
+      projects.add(scopedProjectKey(scopeProjectRef(index.environmentId, projectId)));
+    }
+  }
+  return projects;
+}
 
 export function useRoutineDestinations(threads: readonly EnvironmentThreadShell[]) {
   const environments = new Set<EnvironmentId>();

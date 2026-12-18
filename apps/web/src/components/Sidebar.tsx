@@ -262,7 +262,7 @@ import {
   SidebarProjectSectionToggle,
 } from "~/om/SidebarProjectGroupHeader";
 import { openProjectRoutines } from "~/om/ProjectRoutinesDialog";
-import { canSettleRun, useRoutineDestinations } from "~/om/routineThreads";
+import { canSettleRun, useProjectsWithRoutines, useRoutineDestinations } from "~/om/routineThreads";
 import { useProjectGroupCommands } from "./settings/useProjectGroupCommands";
 
 const EMPTY_OM_COUNTS = countThreadStates([]);
@@ -513,6 +513,7 @@ function useSidebarThreads(input: {
     readonly collapsedKeys: Readonly<Record<string, boolean>>;
     readonly settledExpandedKeys: Readonly<Record<string, true>>;
     readonly routinesExpandedKeys: Readonly<Record<string, boolean>>;
+    readonly groupsWithRoutines: ReadonlySet<string>;
   } | null;
   readonly omGroupedSettledExpanded: boolean;
 }) {
@@ -568,9 +569,14 @@ function useSidebarThreads(input: {
   const [settledTail, setSettledTail] = useState({
     scopeKey: projectScopeKey,
     count: THREAD_LIST_SETTLED_INITIAL_COUNT,
+    pageTarget: THREAD_LIST_SETTLED_INITIAL_COUNT,
   });
   if (settledTail.scopeKey !== projectScopeKey) {
-    setSettledTail({ scopeKey: projectScopeKey, count: THREAD_LIST_SETTLED_INITIAL_COUNT });
+    setSettledTail({
+      scopeKey: projectScopeKey,
+      count: THREAD_LIST_SETTLED_INITIAL_COUNT,
+      pageTarget: THREAD_LIST_SETTLED_INITIAL_COUNT,
+    });
   }
   const settledVisibleCount =
     settledTail.scopeKey === projectScopeKey
@@ -602,6 +608,12 @@ function useSidebarThreads(input: {
         };
   const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
     partition;
+  // In grouped mode the Routines section has its own run history; unrelated settled threads
+  // should not displace runs that are already loaded.
+  const settledRoutineThreads =
+    omGrouping === null
+      ? EMPTY_THREADS
+      : settledThreads.filter((thread) => thread.scheduledTaskId !== undefined);
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const olderSettledShelf = useOlderSettledShelf({
     scopes: resolveOlderSettledScopes({
@@ -609,12 +621,18 @@ function useSidebarThreads(input: {
       scopedProjectKeys,
     }),
     expanded: settledShelfExpanded || input.omGroupedSettledExpanded,
-    visibleCount: settledVisibleCount,
+    visibleCount:
+      settledTail.scopeKey === projectScopeKey
+        ? settledTail.pageTarget
+        : THREAD_LIST_SETTLED_INITIAL_COUNT,
   });
   const shelves = deriveThreadListShelves({
     workingThreads,
     snoozedThreads,
-    settledThreads,
+    settledThreads:
+      settledRoutineThreads.length === 0
+        ? settledThreads
+        : settledThreads.filter((thread) => thread.scheduledTaskId === undefined),
     workingShelfExpanded,
     snoozedShelfExpanded,
     settledShelfExpanded,
@@ -624,9 +642,10 @@ function useSidebarThreads(input: {
     isListedSettled: olderSettledShelf.isListed,
     unloadedSettledCount: olderSettledShelf.unloadedCount(partition.visibleThreads),
   });
-  useOlderSettledShelfGrowth(olderSettledShelf, shelves.listedSettledThreads);
+  const listedSettledCount = shelves.listedSettledThreads.length;
+  useOlderSettledShelfGrowth(olderSettledShelf, listedSettledCount + settledRoutineThreads.length);
   const {
-    settledCount,
+    settledCount: ordinarySettledCount,
     hiddenSettledCount,
     visibleSettledThreads,
     renderedSettledThreads,
@@ -676,7 +695,7 @@ function useSidebarThreads(input: {
       ? null
       : buildProjectSections({
           active: activeThreads,
-          settled: visibleSettledThreads,
+          settled: [...visibleSettledThreads, ...settledRoutineThreads],
           snoozed: snoozedThreads,
           groupKeyOf: omGrouping.groupKeyOf,
           groupOrder: omGrouping.groupOrder,
@@ -687,6 +706,10 @@ function useSidebarThreads(input: {
           const snoozedExpanded = projectSnoozedExpanded[section.groupKey] ?? false;
           const routinesExpanded =
             omGrouping.routinesExpandedKeys[section.groupKey] ?? section.routines.active.length > 0;
+          const routineRunCount = section.routines.active.length + section.routines.settled.length;
+          const showRoutines =
+            !section.collapsed &&
+            (routineRunCount > 0 || omGrouping.groupsWithRoutines.has(section.groupKey));
           const settledExpanded =
             !section.collapsed && omGrouping.settledExpandedKeys[section.groupKey] === true;
           return {
@@ -698,6 +721,8 @@ function useSidebarThreads(input: {
                 ? section.snoozed
                 : routeThreadOnly(section.snoozed, shelfRouteThreadKey),
             routinesExpanded,
+            routineRunCount,
+            showRoutines,
             settledExpanded,
           };
         });
@@ -740,13 +765,19 @@ function useSidebarThreads(input: {
       ...settledThreads,
     ],
     settledVisibleCount,
-    settledCount,
+    settledCount: ordinarySettledCount + settledRoutineThreads.length,
     olderSettledShelf,
     hiddenSettledCount,
     showMoreSettled: () =>
       setSettledTail((current) => ({
         scopeKey: current.scopeKey,
         count: current.count + THREAD_LIST_SETTLED_PAGE_COUNT,
+        // Count a page from the rows already displayed, including the separate run history.
+        pageTarget:
+          Math.max(
+            current.count,
+            Math.min(current.count, listedSettledCount) + settledRoutineThreads.length,
+          ) + THREAD_LIST_SETTLED_PAGE_COUNT,
       })),
     settledShelfExpanded,
     toggleSettledShelf: () => setSettledShelfExpanded((value) => !value),
@@ -1227,6 +1258,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const [searchHighlightKey, setSearchHighlightKey] = useState<string | null>(null);
   const [scrollActiveSearchResult, setScrollActiveSearchResult] = useState(true);
   const connectedEnvironmentIds = useConnectedEnvironmentIds();
+  const projectsWithRoutines = useProjectsWithRoutines(
+    omGroupByProject ? [...serverConfigs.keys()] : [],
+  );
+  const groupsWithRoutines = new Set<string>();
+  for (const projectKey of projectsWithRoutines) {
+    const groupKey = omProjectGroupByProjectKey.get(projectKey)?.projectKey;
+    if (groupKey !== undefined) groupsWithRoutines.add(groupKey);
+  }
   const queuePendingFileDrop = useSidebarPendingFileDropStore((s) => s.queuePendingFileDrop);
   const clearPendingFileDrop = useSidebarPendingFileDropStore((s) => s.clearPendingFileDrop);
   const [renamingThreadRef, setRenamingThreadRef] = useState<ScopedThreadRef | null>(null);
@@ -1640,6 +1679,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           collapsedKeys: omCollapsedGroupKeys,
           settledExpandedKeys: omExpandedSettledKeys,
           routinesExpandedKeys: omRoutinesExpandedKeys,
+          groupsWithRoutines,
         }
       : null,
     omGroupedSettledExpanded,
@@ -2613,7 +2653,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     omSections
       ?.map(
         (section) =>
-          `${section.groupKey}:${section.collapsed}:${section.active.length}:${section.settledExpanded ? section.settled.length : 0}:${section.routines.active.length + section.routines.settled.length}:${section.routinesExpanded}:${section.snoozed.length}:${section.visibleSnoozedThreads.map(threadShellKey).join(",")}`,
+          `${section.groupKey}:${section.collapsed}:${section.active.length}:${section.settledExpanded ? section.settled.length : 0}:${section.showRoutines}:${section.routineRunCount}:${section.routinesExpanded}:${section.snoozed.length}:${section.visibleSnoozedThreads.map(threadShellKey).join(",")}`,
       )
       .join("\n") ?? "",
     draftIds.join("\n"),
@@ -4386,16 +4426,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 sidebarFolderRowId(section.groupKey),
                               ),
                             );
-                            const routineCount =
-                              section.routines.active.length + section.routines.settled.length;
-                            if (routineCount > 0) {
-                              const expanded = section.routinesExpanded;
+                            if (section.showRoutines) {
+                              const expanded =
+                                section.routineRunCount > 0 && section.routinesExpanded;
                               children.push(
                                 <SidebarProjectRoutinesToggle
                                   key={`om-routines:${section.groupKey}`}
                                   groupKey={section.groupKey}
                                   activeCount={section.routines.active.length}
-                                  totalCount={routineCount}
+                                  totalCount={section.routineRunCount}
                                   expanded={expanded}
                                   onToggle={omSetRoutinesExpanded}
                                   onManage={omOpenRoutines}
