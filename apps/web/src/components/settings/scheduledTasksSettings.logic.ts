@@ -410,8 +410,6 @@ export function changeDraftProject(
       projectId,
       threadId: saved.threadId ?? "",
       threadModelSelection: undefined,
-      baseRef: "",
-      existingWorktreePath: "",
     };
     return draft.threadMode === "new_thread" ? unbindDraftFromThread(restored) : restored;
   }
