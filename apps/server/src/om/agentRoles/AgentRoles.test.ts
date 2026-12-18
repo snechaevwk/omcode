@@ -1,10 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off
-import * as NodeChildProcess from "node:child_process";
-import * as NodeFS from "node:fs";
-
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
-  EnvironmentId,
   EventId,
   MessageId,
   type OrchestrationV2DomainEvent,
@@ -20,16 +15,18 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
-import * as ServerConfig from "../../config.ts";
-import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
-import * as GitManager from "../../git/GitManager.ts";
-import { v2PullRequestThread } from "../../orchestration-v2/testkit/pullRequestFixtures.ts";
-import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
+import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
+import {
+  gitManagerTestLayer,
+  pullRequestServiceTestLayer,
+  v2PullRequestThread,
+} from "../../../testkit/PullRequestFixtures.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
-import * as ProjectService from "../../project/ProjectService.ts";
 import * as PullRequestWatchService from "../../pullRequest/PullRequestWatchService.ts";
 import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import * as AgentRoles from "./AgentRoles.ts";
@@ -38,27 +35,25 @@ const THREAD_ID = ThreadId.make("thread-1");
 const PROJECT_ID = ProjectId.make("project-1");
 const INSTANCE = ProviderInstanceId.make("codex");
 
-const git = (cwd: string, ...args: ReadonlyArray<string>) =>
-  NodeChildProcess.execFileSync(
-    "git",
-    [
-      "-c",
-      "user.name=Test",
-      "-c",
-      "user.email=test@example.com",
-      "-c",
-      "commit.gpgsign=false",
-    ].concat(args),
-    { cwd, stdio: "pipe" },
+const git = Effect.fn("AgentRoles.test.git")(function* (cwd: string, ...args: string[]) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const code = yield* spawner.exitCode(
+    ChildProcess.make(
+      "git",
+      [
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ],
+      { cwd },
+    ),
   );
-
-/** A repository on `main` with one commit, so its changes are what is uncommitted. */
-const repository = (dir: string) => {
-  git(dir, "init", "--quiet", "--initial-branch=main");
-  NodeFS.writeFileSync(`${dir}/README.md`, "readme\n");
-  git(dir, "add", ".");
-  git(dir, "commit", "--quiet", "-m", "init");
-};
+  expect(code).toBe(0);
+});
 
 const completedTurn = (turn: number): OrchestrationV2DomainEvent => {
   const at = DateTime.makeUnsafe("2026-12-11T12:00:00.000Z");
@@ -102,7 +97,10 @@ describe("agent roles with several checkouts", () => {
       const sibling = path.join(root, "sibling");
       for (const dir of [hub, service, sibling]) {
         yield* fs.makeDirectory(dir);
-        repository(dir);
+        yield* git(dir, "init", "--quiet", "--initial-branch=main");
+        yield* fs.writeFileString(path.join(dir, "README.md"), "readme\n");
+        yield* git(dir, "add", ".");
+        yield* git(dir, "commit", "--quiet", "-m", "init");
       }
 
       const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
@@ -129,18 +127,15 @@ describe("agent roles with several checkouts", () => {
         latestUserMessageAt: "2026-12-11T00:00:00.000Z",
       });
       const dependencies = Layer.mergeAll(
-        ServerConfig.layerTest(process.cwd(), { prefix: "t3-agent-roles-state-" }),
-        Layer.mock(ThreadManagement.ThreadManagementService)({
-          getThreadShell: () => Effect.succeed(thread),
-          getThreadRecords: () =>
-            Effect.succeed({ messages: [], runtimeRequests: [], turnItems: [] } as never),
-          streamDomainEvents: Stream.fromQueue(events),
-        }),
-        Layer.mock(ThreadLaunch.ThreadLaunchService)({}),
-        Layer.mock(ProjectService.ProjectService)({
-          getById: () => Effect.succeedNone,
-        }),
-        Layer.mock(GitManager.GitManager)({
+        Layer.effect(
+          ThreadManagement.ThreadManagementService,
+          Effect.map(ThreadManagement.ThreadManagementService, (real) => ({
+            ...real,
+            getThreadShell: () => Effect.succeed(thread),
+            streamDomainEvents: Stream.fromQueue(events),
+          })),
+        ),
+        gitManagerTestLayer({
           runStackedAction: (input) =>
             Queue.offer(published, {
               cwd: input.cwd,
@@ -155,24 +150,27 @@ describe("agent roles with several checkouts", () => {
               } as never),
             ),
         }),
-        Layer.mock(PullRequestWatchService.PullRequestWatchService)({
-          setWatching: () => Effect.void as never,
-        }),
-        Layer.mock(ServerEnvironment.ServerEnvironment)({
-          getEnvironmentId: Effect.succeed(EnvironmentId.make("environment-1")),
-        }),
-        Layer.mock(TaskFolders.TaskFolders)({
-          find: () =>
-            Effect.succeed({
-              root,
-              projectId: PROJECT_ID,
-              projectRoot: hub,
-              anchor: hub,
-              projectPath: hub,
-              projectIsWorktree: false,
-              repositories: [{ repositoryPath: sibling, worktreePath: sibling, name: "sibling" }],
-            }),
-        }),
+        PullRequestWatchService.layer.pipe(Layer.provide(pullRequestServiceTestLayer({}))),
+        Layer.effect(
+          TaskFolders.TaskFolders,
+          Effect.map(TaskFolders.TaskFolders, (real) => ({
+            ...real,
+            find: () =>
+              Effect.succeed({
+                root,
+                projectId: PROJECT_ID,
+                projectRoot: hub,
+                anchor: hub,
+                projectPath: hub,
+                projectIsWorktree: false,
+                repositories: [{ repositoryPath: sibling, worktreePath: sibling, name: "sibling" }],
+              }),
+          })),
+        ),
+      ).pipe(
+        Layer.provideMerge(
+          McpToolkitSupport.makeMcpTestBaseLayer({ prefix: "t3-agent-roles-state-" }),
+        ),
       );
 
       yield* Effect.gen(function* () {
@@ -185,7 +183,7 @@ describe("agent roles with several checkouts", () => {
         expect(yield* roles.pullRequestsWait(THREAD_ID)).toEqual({ reviewers: false });
 
         // The hub is clean: only the checkout the main agent asked a pull request for changed.
-        NodeFS.writeFileSync(path.join(service, "retry.ts"), "export const retries = 3;\n");
+        yield* fs.writeFileString(path.join(service, "retry.ts"), "export const retries = 3;\n");
         yield* roles.queueCheckout({ threadId: THREAD_ID, path: service, projectId: "project-2" });
         yield* Queue.offer(events, completedTurn(1));
         expect(yield* Queue.take(published)).toEqual({
@@ -202,8 +200,8 @@ describe("agent roles with several checkouts", () => {
         );
 
         // Next turn changes the hub and the task folder's other repository too.
-        NodeFS.writeFileSync(path.join(hub, "notes.md"), "notes\n");
-        NodeFS.writeFileSync(path.join(sibling, "app.ts"), "export {};\n");
+        yield* fs.writeFileString(path.join(hub, "notes.md"), "notes\n");
+        yield* fs.writeFileString(path.join(sibling, "app.ts"), "export {};\n");
         yield* Queue.offer(events, completedTurn(2));
         // The service checkout is unchanged since OM Code published it, so it is left alone.
         const next = [yield* Queue.take(published), yield* Queue.take(published)];
@@ -216,7 +214,7 @@ describe("agent roles with several checkouts", () => {
         );
 
         // Once it changes again, it is reviewed and published with the rest.
-        NodeFS.writeFileSync(path.join(service, "retry.ts"), "export const retries = 5;\n");
+        yield* fs.writeFileString(path.join(service, "retry.ts"), "export const retries = 5;\n");
         yield* Queue.offer(events, completedTurn(3));
         const third = [
           yield* Queue.take(published),

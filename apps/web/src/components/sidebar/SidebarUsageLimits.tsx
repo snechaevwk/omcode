@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { settlePromise, type AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
 import { type EnvironmentId, ProviderDriverKind } from "@t3tools/contracts";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
@@ -25,6 +25,7 @@ import { UsageAccessDialog, type UsageAccessPrompt } from "../usage/UsageAccessD
 import {
   resolveSidebarUsageLimits,
   type SidebarUsageLimitOption,
+  type SidebarUsageLimitsPresentation,
 } from "./SidebarUsageLimits.logic";
 
 type LimitWindow = ReturnType<typeof resolveSidebarUsageLimits>["fiveHour"];
@@ -82,13 +83,10 @@ function UsageRings({
   );
 }
 
-export function SidebarUsageLimits() {
-  const gt = useGT();
-  const messages = useMessages();
-  const descriptionId = useId();
-  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+export function useSidebarUsageLimitsSelection(
+  presentations: ReadonlyMap<EnvironmentId, SidebarUsageLimitsPresentation>,
+  primaryEnvironmentId: EnvironmentId | null,
+) {
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -98,11 +96,16 @@ export function SidebarUsageLimits() {
     selectedKey,
     now,
   });
-  const { selected, fiveHour, weekly } = limits;
-  if (selected !== null && selected.key !== selectedKey) setSelectedKey(selected.key);
-  const environmentId = selected?.environmentId ?? null;
-  const connected = selected?.connectionPhase === "connected";
-  const needsAccess = limits.status === "access-required";
+  if (limits.selected !== null && limits.selected.key !== selectedKey)
+    setSelectedKey(limits.selected.key);
+  return { limits, now, setSelectedKey };
+}
+
+export function SidebarUsageLimits() {
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const selection = useSidebarUsageLimitsSelection(presentations, primaryEnvironmentId);
+  const environmentId = selection.limits.selected?.environmentId ?? null;
   const canRefresh = useAtomValue(serverEnvironment.refreshProviders.permissionAtom(environmentId));
   const canSetUp = useAtomValue(
     serverEnvironment.mutateProviderInstance.permissionAtom(environmentId),
@@ -110,6 +113,39 @@ export function SidebarUsageLimits() {
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
+  return (
+    <SidebarUsageLimitsPopover
+      {...selection}
+      canRefresh={canRefresh}
+      canSetUp={canSetUp}
+      refreshProviders={refreshProviders}
+    />
+  );
+}
+
+export function SidebarUsageLimitsPopover({
+  limits,
+  now,
+  setSelectedKey,
+  canRefresh,
+  canSetUp,
+  refreshProviders,
+}: ReturnType<typeof useSidebarUsageLimitsSelection> & {
+  readonly canRefresh: boolean;
+  readonly canSetUp: boolean;
+  readonly refreshProviders: (target: {
+    readonly environmentId: EnvironmentId;
+    readonly input: { readonly limitsOnly: true; readonly fresh: boolean };
+  }) => Promise<AtomCommandResult<unknown, unknown>>;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const descriptionId = useId();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const { selected, fiveHour, weekly } = limits;
+  const environmentId = selected?.environmentId ?? null;
+  const connected = selected?.connectionPhase === "connected";
+  const needsAccess = limits.status === "access-required";
   const [open, setOpen] = useState(false);
   const [accessPrompt, setAccessPrompt] = useState<UsageAccessPrompt | null>(null);
   const [refreshState, setRefreshState] = useState<{
@@ -127,7 +163,7 @@ export function SidebarUsageLimits() {
     environmentId !== null && connected && canRefresh && !needsAccess
       ? refreshUsageLimits(
           environmentId,
-          () => refreshProviders({ environmentId, input: { limitsOnly: true } }),
+          () => refreshProviders({ environmentId, input: { limitsOnly: true, fresh: !automatic } }),
           automatic,
         )
       : Promise.resolve(undefined);

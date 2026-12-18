@@ -21,8 +21,7 @@ import { projectEnvironment } from "../../state/projects";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { toastManager } from "../ui/toast";
 import { projectGroupTitleNeedsUpdate } from "./ProjectSettingsPanel.logic";
-import { useGT } from "gt-react";
-import { m } from "../../i18n/messages";
+import { useGT, useMessages } from "gt-react";
 
 type ProjectGroup = Pick<SidebarProjectSnapshot, "displayName" | "memberProjects">;
 
@@ -32,6 +31,7 @@ type ProjectGroup = Pick<SidebarProjectSnapshot, "displayName" | "memberProjects
  */
 export function useProjectGroupCommands() {
   const gt = useGT();
+  const m = useMessages();
   const { updateProjectGroup, canOrganizeProjectGroup } = useProjectGroupUpdate();
   const deleteProject = useOrchestrationCommand(projectEnvironment.delete, {
     reportFailure: false,
@@ -65,7 +65,7 @@ export function useProjectGroupCommands() {
     members: ReadonlyArray<SidebarProjectGroupMember>,
     hasOtherMembers: boolean,
   ): Promise<boolean> => {
-    if (checkProjectAccess(members, gt`Failed to remove project`)) return false;
+    if (checkProjectAccess(members, gt`Failed to remove project`, m)) return false;
     const api = readLocalApi();
     if (!api) return false;
 
@@ -85,11 +85,11 @@ export function useProjectGroupCommands() {
       api.dialogs.confirm(confirmationMessage, { variant: "destructive" }),
     );
     if (confirmed._tag === "Failure" || !confirmed.value) return false;
-    if (checkProjectAccess(members, gt`Failed to remove project`)) return false;
+    if (checkProjectAccess(members, gt`Failed to remove project`, m)) return false;
 
     const draftStore = useComposerDraftStore.getState();
     for (const member of members) {
-      if (checkProjectAccess([member], gt`Failed to remove project`)) return false;
+      if (checkProjectAccess([member], gt`Failed to remove project`, m)) return false;
       const memberThreads = projectThreads.filter(
         (thread) => thread.environmentId === member.environmentId && thread.projectId === member.id,
       );
@@ -104,7 +104,7 @@ export function useProjectGroupCommands() {
         () => undefined,
       );
       if (result._tag === "Failure") {
-        reportProjectFailure(gt`Failed to remove "${{ title: member.title }}"`, result);
+        reportProjectFailure(gt`Failed to remove "${{ title: member.title }}"`, result, m);
         return false;
       }
       const projectRef = scopeProjectRef(member.environmentId, member.id);

@@ -24,6 +24,7 @@ export function omThreadStateOf(
     | "waiting"
     | "preparing"
     | "request"
+    | "action"
     | "limited"
     | "connecting"
     | "reconnecting"
@@ -36,7 +37,7 @@ export function omThreadStateOf(
     status === "reconnecting"
   )
     return "working";
-  if (status === "request") return "input";
+  if (status === "request" || status === "action") return "input";
   if (status === "limited" || status === "offline") return "failed";
   return status;
 }
