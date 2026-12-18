@@ -6169,7 +6169,7 @@
   "61baf378ec5ec79b": "取消置顶项目",
   "518bcedca1107e81": "置顶项目",
   "48ac658eee08010e": "项目设置",
-  "cecab46651b1005f": "Project routines",
+  "d6ec31565778f19d": "项目自动化",
   "7bb1f03cc97c271a": "添加项目失败",
   "26e917e1e9996511": "仅 Windows 支持 Windows 风格路径。",
   "2f2d2f8df1924538": "相对路径需要先有活动项目。",
@@ -7303,7 +7303,7 @@
   "c09ae2eda0c0bdb5": "此连接无法修改选中的部分会话。",
   "7f1ecb85ce32596b": "复制分支名失败",
   "373e4ba119612e4e": "复制会话 ID 失败",
-  "f90bd14a4e3e6046": "Routines…",
+  "c2a8d5a0ce2978c2": "自动化…",
   "85b28dc8391592dd": "Rename",
   "c584debc8512cbe6": "Remove project…",
   "98fc8937fe327596": "会话标题不能为空",
@@ -8524,37 +8524,33 @@
   "d3d4906c67de01ee": "文件资源管理器",
   "3a046338454e5d36": "文件",
   "4ca2baf7556ee2af": "Waiting for input",
-  "ebddd0c563a80590": [
-    "Delete routine \"",
-    ["title"],
-    "\"?\nIt stops running. Threads it already started stay."
-  ],
-  "7c9dedec4484cac1": "Could not update routine",
+  "53bbc118897fde2d": ["删除自动化“", ["title"], "”？\n它将不再运行，已启动的线程会保留。"],
+  "b2ca78e944d7f42b": "无法更新自动化",
   "658e08b27c9e0eeb": "上次运行",
   "5e2eb34bf839f05f": "Runs in",
   "f5c63577e3b049cb": ["暂停 ", ["title"]],
   "12dba92e457057bd": ["恢复 ", ["title"]],
   "8e922e5211799412": [["title"], " 的操作"],
-  "ea2188c09f0081e2": [
-    "Routines · ",
+  "e8197d6d81303192": [
+    "自动化 · ",
     {
       "i": 1,
       "v": "v"
     }
   ],
   "9c9d462489a8779c": "按计划在同一会话中运行提示词，或每次启动新会话。",
-  "ae43c3d57b78ba13": "Connect the environment this project runs on to manage its routines.",
-  "383a231c4080e5fc": "No routines yet",
+  "0c29d4906c34d571": "连接此项目的运行环境以管理其自动化。",
+  "8fba3b366db17ad6": "暂无自动化",
   "b6ff94dfe433b321": "Create one to run a prompt daily, on weekdays, every few minutes, or once.",
-  "3b96e2f9532b9da4": "Loading routines…",
-  "8272df41afe18a4d": [
-    "Could not load routines: ",
+  "1059bf468fab1969": "正在加载自动化…",
+  "8fb82cd39825c13e": [
+    "无法加载自动化：",
     {
       "i": 1,
       "v": "v"
     }
   ],
-  "f25c44f01964f42d": "New routine",
+  "43555442634d50a3": "新建自动化",
   "4cb546c7fcd2ea84": [
     "Last run ",
     {
@@ -8576,14 +8572,14 @@
       "i": 1
     }
   ],
-  "86cc17e181b4d059": ["Routines in ", ["project"]],
+  "2385f57c2f752759": [["project"], "中的自动化"],
+  "78807d2cfb173b59": "自动化",
   "302d07222bb423de": ["Project actions for ", ["project"]],
   "84f06b152269a680": [["activeCount"], " active of ", ["totalCount"], " runs"],
-  "22550dcb96412713": "Manage routines",
+  "8a43468eefcc5de1": "管理自动化",
   "ffeb00dd98bc87fb": "Group threads by project",
   "aed763efb0a6d555": "New thread",
-  "06acd5c3fbc29b5a": "Routines",
-  "64df60535cc9a898": "Manage routines",
+  "311479022fa2e7d0": "管理自动化",
   "84f46bbfb6d142e3": "Input",
   "2ac4581ab9426a1f": "  cached",
   "0d0ebe731397aaf5": "输出",
@@ -9957,9 +9953,7 @@
   ],
   "67571d84e5950239": "正在恢复…",
   "8dc01c69f37e07bb": "恢复分支",
-  "b2ca78e944d7f42b": "无法更新自动化",
   "31e1de387cb2bfdf": "无法运行自动化",
-  "78807d2cfb173b59": "自动化",
   "3077560fdab78024": "管理定时任务",
   "381a989d1c911bf6": ["编辑 ", ["title"]],
   "c45431083208136c": ["立即运行 ", ["title"]],
@@ -9973,13 +9967,6 @@
   "768f1e16f55ea307": "已暂停",
   "ac242b57dbfa5259": "管理定时任务",
   "d93c0db04f4c8e46": "编辑自动化",
-  "8fb82cd39825c13e": [
-    "无法加载自动化：",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "6cfcdea92cfd773f": "版本控制",
   "913eaa8bec3d6292": "要拿起区块，请按空格键或回车键。用方向键移动，按空格键或回车键放下，按 Esc 取消。",
   "aef65e1ba59f67a4": ["已拿起", ["item"], "。"],

@@ -46,7 +46,7 @@ export const SidebarProjectGroupHeader = memo(function SidebarProjectGroupHeader
   onToggle: (groupKey: string, collapsed: boolean) => void;
   /** Starts a new thread in this project; the button shows on hover, focus, or touch. */
   onNewThread: (groupKey: string) => void;
-  /** Opens this project's routines. */
+  /** Opens this project's automations. */
   onOpenRoutines: (groupKey: string) => void;
   /** Opens the project menu at a viewport point, from the dots button or a right-click. */
   onOpenMenu: (groupKey: string, position: { x: number; y: number }) => void;
@@ -140,7 +140,7 @@ export const SidebarProjectGroupHeader = memo(function SidebarProjectGroupHeader
                 render={
                   <button
                     type="button"
-                    aria-label={gt`Routines in ${{ project: props.label }}`}
+                    aria-label={gt`Automations in ${{ project: props.label }}`}
                     aria-haspopup="dialog"
                     onClick={() => onOpenRoutines(groupKey)}
                     className={actionClassName}
@@ -149,9 +149,7 @@ export const SidebarProjectGroupHeader = memo(function SidebarProjectGroupHeader
               >
                 <CalendarClockIcon aria-hidden className="size-3.5" />
               </TooltipTrigger>
-              <TooltipPopup side="top">
-                <T>Routines</T>
-              </TooltipPopup>
+              <TooltipPopup side="top">{gt`Automations`}</TooltipPopup>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger
@@ -214,9 +212,9 @@ export function SidebarProjectSectionToggle({
   expanded,
   ...buttonProps
 }: Omit<ComponentProps<"button">, "type" | "aria-expanded"> & {
-  count: ReactNode;
+  count?: ReactNode;
   countLabel?: string;
-  expanded: boolean;
+  expanded?: boolean;
 }) {
   return (
     <button
@@ -228,19 +226,25 @@ export function SidebarProjectSectionToggle({
         className,
       )}
     >
-      <ChevronRightIcon
-        aria-hidden
-        className={cn("size-3 shrink-0 transition-transform", expanded && "rotate-90")}
-      />
+      {expanded === undefined ? (
+        <CalendarClockIcon aria-hidden className="size-3 shrink-0" />
+      ) : (
+        <ChevronRightIcon
+          aria-hidden
+          className={cn("size-3 shrink-0 transition-transform", expanded && "rotate-90")}
+        />
+      )}
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      <span className="shrink-0 font-mono tabular-nums" aria-label={countLabel}>
-        {count}
-      </span>
+      {count === undefined ? null : (
+        <span className="shrink-0 font-mono tabular-nums" aria-label={countLabel}>
+          {count}
+        </span>
+      )}
     </button>
   );
 }
 
-/** Row that shows or hides the threads this project's routines started: active runs / all runs. */
+/** Opens the automation list directly when there are no runs to expand. */
 export const SidebarProjectRoutinesToggle = memo(function SidebarProjectRoutinesToggle(props: {
   groupKey: string;
   activeCount: number;
@@ -251,6 +255,15 @@ export const SidebarProjectRoutinesToggle = memo(function SidebarProjectRoutines
 }) {
   const gt = useGT();
   const { groupKey, onToggle, onManage } = props;
+  if (props.totalCount === 0) {
+    return (
+      <li className="list-none">
+        <SidebarProjectSectionToggle aria-haspopup="dialog" onClick={() => onManage(groupKey)}>
+          {gt`Automations`}
+        </SidebarProjectSectionToggle>
+      </li>
+    );
+  }
   return (
     <li className="group/routines relative list-none">
       <SidebarProjectSectionToggle
@@ -270,14 +283,14 @@ export const SidebarProjectRoutinesToggle = memo(function SidebarProjectRoutines
           </>
         }
       >
-        <T>Routines</T>
+        {gt`Automations`}
       </SidebarProjectSectionToggle>
       <Tooltip>
         <TooltipTrigger
           render={
             <button
               type="button"
-              aria-label={gt`Manage routines`}
+              aria-label={gt`Manage automations`}
               aria-haspopup="dialog"
               onClick={() => onManage(groupKey)}
               className="pointer-events-none absolute top-1/2 right-0.5 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-icon-muted opacity-0 outline-hidden hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring group-hover/routines:pointer-events-auto group-hover/routines:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100"
@@ -287,7 +300,7 @@ export const SidebarProjectRoutinesToggle = memo(function SidebarProjectRoutines
           <CalendarClockIcon aria-hidden className="size-3" />
         </TooltipTrigger>
         <TooltipPopup side="top">
-          <T>Manage routines</T>
+          <T>Manage automations</T>
         </TooltipPopup>
       </Tooltip>
     </li>

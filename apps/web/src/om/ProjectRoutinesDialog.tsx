@@ -1,6 +1,6 @@
 /**
- * Per-project Routines (OM Code fork feature): the project's scheduled tasks,
- * with threads they start listed under the project's Routines.
+ * Per-project Automations (OM Code fork feature): the project's scheduled tasks,
+ * with threads they start listed under the project's Automations.
  * Reuses the scheduled task engine and editor; only the framing is ours.
  */
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
@@ -229,7 +229,7 @@ function ProjectRoutinesDialog({ title }: { readonly title: string }) {
         <DialogHeader>
           <DialogTitle>
             <T>
-              Routines · <Var>{title}</Var>
+              Automations · <Var>{title}</Var>
             </T>
           </DialogTitle>
           <DialogDescription>
@@ -241,7 +241,7 @@ function ProjectRoutinesDialog({ title }: { readonly title: string }) {
             <p className="text-sm text-muted-foreground">{scope.message}</p>
           ) : connectedIds.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              <T>Connect the environment this project runs on to manage its routines.</T>
+              <T>Connect the environment this project runs on to manage its automations.</T>
             </p>
           ) : routines.length === 0 && !loading ? (
             <Empty>
@@ -250,7 +250,7 @@ function ProjectRoutinesDialog({ title }: { readonly title: string }) {
                   <CalendarClockIcon />
                 </EmptyMedia>
                 <EmptyTitle>
-                  <T>No routines yet</T>
+                  <T>No automations yet</T>
                 </EmptyTitle>
                 <EmptyDescription>
                   <T>Create one to run a prompt daily, on weekdays, every few minutes, or once.</T>
@@ -276,13 +276,13 @@ function ProjectRoutinesDialog({ title }: { readonly title: string }) {
           )}
           {loading ? (
             <p className="text-xs text-muted-foreground" role="status">
-              <T>Loading routines…</T>
+              <T>Loading automations…</T>
             </p>
           ) : null}
           {problems.map((problem) => (
             <p key={problem} className="text-xs text-destructive" role="status">
               <T>
-                Could not load routines: <Var>{problem}</Var>
+                Could not load automations: <Var>{problem}</Var>
               </T>
             </p>
           ))}
@@ -300,7 +300,7 @@ function ProjectRoutinesDialog({ title }: { readonly title: string }) {
             }
           >
             <PlusIcon />
-            <T>New routine</T>
+            <T>New automation</T>
           </Button>
         </DialogFooter>
         {/* Rendered inside the popup so it nests: closing it returns to the list. */}
@@ -348,7 +348,7 @@ function RoutineRow({
     if (busy || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
     if (action === "delete") {
       const confirmed = await requestConfirmDialog(
-        gt`Delete routine "${{ title: task.title }}"?\nIt stops running. Threads it already started stay.`,
+        gt`Delete automation "${{ title: task.title }}"?\nIt stops running. Threads it already started stay.`,
         { variant: "destructive" },
       );
       if (confirmed !== true) return;
@@ -365,7 +365,7 @@ function RoutineRow({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not update routine`,
+          title: gt`Could not update automation`,
           description: String(squashAtomCommandFailure(result)),
         }),
       );

@@ -7527,7 +7527,7 @@
   "61baf378ec5ec79b": "Odepnij projekt",
   "518bcedca1107e81": "Przypnij projekt",
   "48ac658eee08010e": "Ustawienia projektu",
-  "cecab46651b1005f": "Project routines",
+  "d6ec31565778f19d": "Automatyzacje projektu",
   "7bb1f03cc97c271a": "Nie udało się dodać projektu",
   "26e917e1e9996511": "Ścieżki w stylu Windows są obsługiwane tylko w Windows.",
   "2f2d2f8df1924538": "Ścieżki względne wymagają aktywnego projektu.",
@@ -8730,7 +8730,7 @@
   "c09ae2eda0c0bdb5": "To połączenie nie może zmieniać jednego lub więcej wybranych wątków.",
   "7f1ecb85ce32596b": "Nie udało się skopiować gałęzi",
   "373e4ba119612e4e": "Nie udało się skopiować identyfikatora wątku",
-  "f90bd14a4e3e6046": "Routines…",
+  "c2a8d5a0ce2978c2": "Automatyzacje…",
   "85b28dc8391592dd": "Rename",
   "c584debc8512cbe6": "Remove project…",
   "98fc8937fe327596": "Tytuł wątku nie może być pusty",
@@ -10254,37 +10254,37 @@
   "d3d4906c67de01ee": "Eksplorator plików",
   "3a046338454e5d36": "Pliki",
   "4ca2baf7556ee2af": "Waiting for input",
-  "ebddd0c563a80590": [
-    "Delete routine \"",
+  "53bbc118897fde2d": [
+    "Usunąć automatyzację „",
     ["title"],
-    "\"?\nIt stops running. Threads it already started stay."
+    "”?\nNie będzie już uruchamiana. Rozpoczęte przez nią wątki pozostaną."
   ],
-  "7c9dedec4484cac1": "Could not update routine",
+  "b2ca78e944d7f42b": "Nie udało się zaktualizować automatyzacji",
   "658e08b27c9e0eeb": "Ostatnie uruchomienie",
   "5e2eb34bf839f05f": "Runs in",
   "f5c63577e3b049cb": ["Wstrzymaj ", ["title"]],
   "12dba92e457057bd": ["Wznów ", ["title"]],
   "8e922e5211799412": ["Akcje dla ", ["title"]],
-  "ea2188c09f0081e2": [
-    "Routines · ",
+  "e8197d6d81303192": [
+    "Automatyzacje · ",
     {
       "i": 1,
       "v": "v"
     }
   ],
   "9c9d462489a8779c": "Uruchamiaj polecenie zgodnie z harmonogramem w tym samym wątku lub za każdym razem rozpoczynaj nowy.",
-  "ae43c3d57b78ba13": "Connect the environment this project runs on to manage its routines.",
-  "383a231c4080e5fc": "No routines yet",
+  "0c29d4906c34d571": "Połącz się ze środowiskiem tego projektu, aby zarządzać jego automatyzacjami.",
+  "8fba3b366db17ad6": "Nie ma jeszcze automatyzacji",
   "b6ff94dfe433b321": "Create one to run a prompt daily, on weekdays, every few minutes, or once.",
-  "3b96e2f9532b9da4": "Loading routines…",
-  "8272df41afe18a4d": [
-    "Could not load routines: ",
+  "1059bf468fab1969": "Wczytywanie automatyzacji…",
+  "8fb82cd39825c13e": [
+    "Nie udało się wczytać automatyzacji: ",
     {
       "i": 1,
       "v": "v"
     }
   ],
-  "f25c44f01964f42d": "New routine",
+  "43555442634d50a3": "Nowa automatyzacja",
   "4cb546c7fcd2ea84": [
     "Last run ",
     {
@@ -10306,14 +10306,14 @@
       "i": 1
     }
   ],
-  "86cc17e181b4d059": ["Routines in ", ["project"]],
+  "2385f57c2f752759": ["Automatyzacje w projekcie ", ["project"]],
+  "78807d2cfb173b59": "Automatyzacje",
   "302d07222bb423de": ["Project actions for ", ["project"]],
   "84f06b152269a680": [["activeCount"], " active of ", ["totalCount"], " runs"],
-  "22550dcb96412713": "Manage routines",
+  "8a43468eefcc5de1": "Zarządzaj automatyzacjami",
   "ffeb00dd98bc87fb": "Group threads by project",
   "aed763efb0a6d555": "New thread",
-  "06acd5c3fbc29b5a": "Routines",
-  "64df60535cc9a898": "Manage routines",
+  "311479022fa2e7d0": "Zarządzaj automatyzacjami",
   "84f46bbfb6d142e3": "Input",
   "2ac4581ab9426a1f": "  cached",
   "0d0ebe731397aaf5": "Wyjście",
@@ -11782,9 +11782,7 @@
   ],
   "67571d84e5950239": "Przywracanie...",
   "8dc01c69f37e07bb": "Przywróć gałąź",
-  "b2ca78e944d7f42b": "Nie udało się zaktualizować automatyzacji",
   "31e1de387cb2bfdf": "Nie udało się uruchomić automatyzacji",
-  "78807d2cfb173b59": "Automatyzacje",
   "3077560fdab78024": "Zarządzaj zaplanowanymi zadaniami",
   "381a989d1c911bf6": ["Edytuj ", ["title"]],
   "c45431083208136c": ["Uruchom ", ["title"], " teraz"],
@@ -11798,13 +11796,6 @@
   "768f1e16f55ea307": "wstrzymane",
   "ac242b57dbfa5259": "Zarządzaj zaplanowanymi zadaniami",
   "d93c0db04f4c8e46": "Edytuj automatyzację",
-  "8fb82cd39825c13e": [
-    "Nie udało się wczytać automatyzacji: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "6cfcdea92cfd773f": "Kontrola wersji",
   "913eaa8bec3d6292": "Aby podnieść blok, naciśnij Spację lub Enter. Przesuwaj go strzałkami, upuść Spacją lub Enterem, a anuluj Escape.",
   "aef65e1ba59f67a4": ["Podniesiono: ", ["item"], "."],
