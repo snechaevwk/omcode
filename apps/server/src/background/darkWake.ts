@@ -1,11 +1,9 @@
 import * as Effect from "effect/Effect";
-import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import type * as ProcessRunner from "../processRunner.ts";
 
 /** `pmset -g systemstate` lists Graphics only in a full wake. */
-export const isDarkWakeSystemState = (systemState: string): boolean => {
+const isDarkWakeSystemState = (systemState: string): boolean => {
   const capabilities = /Current System Capabilities are:(.*)/.exec(systemState)?.[1];
   return capabilities !== undefined && !capabilities.includes("Graphics");
 };
@@ -15,18 +13,13 @@ export const isDarkWakeSystemState = (systemState: string): boolean => {
  * Work started then stalls when it sleeps again. False when unknown or not macOS.
  */
 export const hostInDarkWake = Effect.fn("background.hostInDarkWake")(function* (
-  spawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
+  runner: ProcessRunner.ProcessRunner["Service"],
 ) {
   if ((yield* HostProcess.Platform) !== "darwin") return false;
-  const systemState = yield* spawner
-    .string(
-      ChildProcess.make("/usr/bin/pmset", ["-g", "systemstate"], {
-        stdin: "ignore",
-        stderr: "ignore",
-      }),
-    )
+  const systemState = yield* runner
+    .run({ command: "/usr/bin/pmset", args: ["-g", "systemstate"], timeout: "2 seconds" })
     .pipe(
-      Effect.timeout("2 seconds"),
+      Effect.map(({ code, stdout }) => (code === 0 ? stdout : "")),
       Effect.orElseSucceed(() => ""),
     );
   return isDarkWakeSystemState(systemState);

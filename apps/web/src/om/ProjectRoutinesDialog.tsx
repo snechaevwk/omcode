@@ -172,6 +172,7 @@ const STATE_LABELS: Record<OmThreadState, string> = {
 };
 
 function ProjectRoutinesDialog({ title }: { readonly title: string }) {
+  const messages = useMessages();
   const { scope, connectedEnvironments } = useSettingsScope();
   const [editor, setEditor] = useState<{
     environmentId: EnvironmentId;
@@ -203,7 +204,7 @@ function ProjectRoutinesDialog({ title }: { readonly title: string }) {
   for (const [index, query] of queries.entries()) {
     const environmentId = connectedIds[index]!;
     if (query._tag === "Failure") {
-      problems.push(formatEnvironmentQueryError(query.cause));
+      problems.push(formatEnvironmentQueryError(query.cause, messages));
       continue;
     }
     const data = AsyncResult.getOrElse(query, () => null);
