@@ -342,7 +342,7 @@ export const pullRequestNotes = (input: {
   const latest = new Map<string, ReviewEntry>();
   for (const entry of input.reviews) if (entry.status === "done") latest.set(entry.roleId, entry);
   if (latest.size === 0 && input.decisionLog === null) return "";
-  const parts = ["---", "### Review"];
+  const parts = ["## Agentic review"];
   // Leave room in the PR body for the description, findings and Guard table even for runaway reports.
   let summaryBudget = 32_000;
   for (const entry of latest.values()) {
