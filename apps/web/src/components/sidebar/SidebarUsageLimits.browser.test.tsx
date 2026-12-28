@@ -7,78 +7,20 @@ import {
   type ServerProvider,
   type ServerProviderUsageLimits,
 } from "@t3tools/contracts";
-import { AtomRegistry } from "effect/reactivity";
+import * as Cause from "effect/Cause";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render } from "../../../test/render";
+import { serverEnvironment } from "../../state/server";
 import { SharedTooltipProvider } from "../ui/shared-tooltip";
 import { SidebarMenu, SidebarProvider } from "../ui/sidebar";
 import { SidebarChromeFooter } from "./SidebarChrome";
-import { SidebarUsageLimits } from "./SidebarUsageLimits";
+import { SidebarUsageLimitsPopover, useSidebarUsageLimitsSelection } from "./SidebarUsageLimits";
 import type { SidebarUsageLimitsPresentation } from "./SidebarUsageLimits.logic";
-
-const mocks = await vi.hoisted(async () => {
-  const { Atom } = await import("effect/reactivity");
-  return {
-    presentations: Atom.make<ReadonlyMap<EnvironmentId, SidebarUsageLimitsPresentation>>(new Map()),
-    primary: Atom.make<EnvironmentId | null>(null),
-    canRefresh: Atom.family((_id: EnvironmentId | null) => Atom.make(true)),
-    canManage: Atom.family((_id: EnvironmentId | null) => Atom.make(true)),
-    refresh: vi.fn<(input: unknown) => Promise<void>>(),
-    save: vi.fn<(input: unknown) => Promise<void>>(),
-  };
-});
-
-vi.mock("../../state/presentation", () => ({
-  environmentPresentations: { presentationsWithProvidersAtom: mocks.presentations },
-}));
-vi.mock("../../state/environments", () => ({
-  usePrimaryEnvironmentId: () => useAtomValue(mocks.primary),
-  usePullRequestsSupported: () => false,
-  useIssuesSupported: () => false,
-}));
-vi.mock("../../state/server", async () => {
-  const Effect = await import("effect/Effect");
-  const Schema = await import("effect/Schema");
-  const { Atom } = await import("effect/reactivity");
-  class TestCommandError extends Schema.TaggedError<TestCommandError>()("TestCommandError", {
-    cause: Schema.Defect(),
-  }) {}
-  return {
-    themeServerEnvironmentThemesAtom: Atom.make([]),
-    serverEnvironment: {
-      refreshProviders: {
-        label: "Refresh limits",
-        permissionAtom: mocks.canRefresh,
-        run: (_registry: unknown, input: unknown) =>
-          Effect.tryPromise({
-            try: () => mocks.refresh(input),
-            catch: (cause) => new TestCommandError({ cause }),
-          }),
-      },
-      mutateProviderInstance: {
-        label: "Save usage access",
-        permissionAtom: mocks.canManage,
-        run: (_registry: unknown, input: unknown) =>
-          Effect.tryPromise({
-            try: () => mocks.save(input),
-            catch: (cause) => new TestCommandError({ cause }),
-          }),
-      },
-      configValueAtom: Atom.family(() => Atom.make({ settings: { providerInstances: {} } })),
-    },
-  };
-});
-vi.mock("./SidebarThreadUndoNotice", () => ({ SidebarThreadUndoNotice: () => null }));
-vi.mock("./SidebarScheduledTasksPreview", () => ({ SidebarScheduledTasksPreview: () => null }));
-vi.mock("./SidebarHostPressureWarning", () => ({ SidebarHostPressureWarning: () => null }));
-vi.mock("./SidebarProviderUpdatePill", () => ({ SidebarProviderUpdatePill: () => null }));
-vi.mock("./SidebarUpdatePill", () => ({
-  SidebarUpdatePill: () => null,
-  SidebarUpdateArchitectureWarning: () => null,
-}));
 
 const checkedAt = "2026-12-09T12:00:00.000Z";
 function provider(usageLimits?: ServerProviderUsageLimits): ServerProvider {
@@ -119,6 +61,8 @@ function snapshot(session = 20, weekly = 60): ServerProviderUsageLimits {
     ],
   };
 }
+type Presentations = ReadonlyMap<EnvironmentId, SidebarUsageLimitsPresentation>;
+
 function presentation(
   label: string,
   usageLimits: ServerProviderUsageLimits | undefined = snapshot(),
@@ -130,32 +74,83 @@ function presentation(
     serverConfig: { providers: [provider(usageLimits)] },
   };
 }
+
+function LimitsFixture({
+  environmentId,
+  presentations,
+  canRefresh,
+  canSetUp,
+  refreshProviders,
+}: {
+  environmentId: EnvironmentId;
+  presentations: Atom.Atom<Presentations>;
+  canRefresh: Atom.Atom<boolean>;
+  canSetUp: Atom.Atom<boolean>;
+  refreshProviders: ComponentProps<typeof SidebarUsageLimitsPopover>["refreshProviders"];
+}) {
+  const currentPresentations = useAtomValue(presentations);
+  const refreshAllowed = useAtomValue(canRefresh);
+  const setupAllowed = useAtomValue(canSetUp);
+  const selection = useSidebarUsageLimitsSelection(currentPresentations, environmentId);
+  return (
+    <SidebarMenu>
+      <SidebarUsageLimitsPopover
+        {...selection}
+        canRefresh={refreshAllowed}
+        canSetUp={setupAllowed}
+        refreshProviders={refreshProviders}
+      />
+    </SidebarMenu>
+  );
+}
+
 function setup(id: string) {
-  mocks.refresh.mockReset().mockResolvedValue(undefined);
-  mocks.save.mockReset().mockResolvedValue(undefined);
-  const registry = AtomRegistry.make();
+  const stack = new DisposableStack();
   const environmentId = EnvironmentId.make(id);
-  registry.set(mocks.primary, environmentId);
-  registry.set(mocks.presentations, new Map([[environmentId, presentation("Desk")]]));
+  const presentations = Atom.make<Presentations>(new Map([[environmentId, presentation("Desk")]]));
+  const canRefresh = Atom.make(true);
+  const canManage = Atom.make(true);
+  const registry = AtomRegistry.make();
+  stack.defer(() => registry.dispose());
+  const refresh = vi.fn<(input: unknown) => Promise<void>>().mockResolvedValue(undefined);
+  const refreshProviders: ComponentProps<
+    typeof SidebarUsageLimitsPopover
+  >["refreshProviders"] = async (input) => {
+    try {
+      await refresh(input);
+      return AsyncResult.success(undefined);
+    } catch (error) {
+      return AsyncResult.failure(Cause.fail(error));
+    }
+  };
+  const save = stack.use(vi.spyOn(serverEnvironment.mutateProviderInstance, "run"));
   return {
-    registry,
+    setPresentations: (value: Presentations) => registry.set(presentations, value),
+    setCanRefresh: (value: boolean) => registry.set(canRefresh, value),
+    setCanManage: (value: boolean) => registry.set(canManage, value),
+    refresh,
+    save,
     environmentId,
     view: (footer = false) => (
       <RegistryContext.Provider value={registry}>
         <SharedTooltipProvider>
           <SidebarProvider>
             {footer ? (
-              <SidebarChromeFooter />
+              <SidebarChromeFooter isElectron={false} />
             ) : (
-              <SidebarMenu>
-                <SidebarUsageLimits />
-              </SidebarMenu>
+              <LimitsFixture
+                environmentId={environmentId}
+                presentations={presentations}
+                canRefresh={canRefresh}
+                canSetUp={canManage}
+                refreshProviders={refreshProviders}
+              />
             )}
           </SidebarProvider>
         </SharedTooltipProvider>
       </RegistryContext.Provider>
     ),
-    [Symbol.dispose]: () => registry.dispose(),
+    [Symbol.dispose]: () => stack.dispose(),
   };
 }
 const trigger = () => page.getByRole("button", { name: "Claude session limits", exact: true });
@@ -183,8 +178,7 @@ describe("SidebarUsageLimits", () => {
       )
       .toBeVisible();
     await act(() =>
-      fixture.registry.set(
-        mocks.presentations,
+      fixture.setPresentations(
         new Map([[fixture.environmentId, presentation("Desk", snapshot(75, 95))]]),
       ),
     );
@@ -193,7 +187,7 @@ describe("SidebarUsageLimits", () => {
     await expect
       .element(trigger())
       .toHaveAccessibleDescription(/5-hour, 25% remaining.*weekly, 5% remaining/);
-    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(fixture.refresh).toHaveBeenCalledTimes(1);
     await userEvent.keyboard("{Escape}");
     await expect.element(popup()).not.toBeInTheDocument();
     await expect.element(trigger()).toHaveFocus();
@@ -202,8 +196,7 @@ describe("SidebarUsageLimits", () => {
   it("switches accounts across environments and keeps the selected account during pushes", async () => {
     using fixture = setup("limits-primary");
     const remote = EnvironmentId.make("limits-remote");
-    fixture.registry.set(
-      mocks.presentations,
+    fixture.setPresentations(
       new Map([
         [fixture.environmentId, presentation("Desk", snapshot(10, 30))],
         [remote, presentation("Remote", snapshot(75, 95))],
@@ -216,8 +209,7 @@ describe("SidebarUsageLimits", () => {
     await expect.element(popup().getByText("25% remaining", { exact: true })).toBeVisible();
     await expect.element(popup().getByText("5% remaining", { exact: true })).toBeVisible();
     await act(() =>
-      fixture.registry.set(
-        mocks.presentations,
+      fixture.setPresentations(
         new Map([
           [remote, presentation("Remote", snapshot(50, 80))],
           [fixture.environmentId, presentation("Desk", snapshot(0, 0))],
@@ -234,8 +226,7 @@ describe("SidebarUsageLimits", () => {
 
   it("keeps missing readings unknown and cached offline readings non-refreshable", async () => {
     using fixture = setup("limits-offline");
-    fixture.registry.set(
-      mocks.presentations,
+    fixture.setPresentations(
       new Map([[fixture.environmentId, presentation("Desk", snapshot(), "offline")]]),
     );
     await using _screen = await render(fixture.view());
@@ -243,10 +234,9 @@ describe("SidebarUsageLimits", () => {
     await expect.element(popup().getByText(/Environment offline/)).toBeVisible();
     await expect.element(popup().getByText("80% remaining", { exact: true })).toBeVisible();
     await expect.element(popup().getByRole("button", { name: "Refresh limits" })).toBeDisabled();
-    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(fixture.refresh).not.toHaveBeenCalled();
     await act(() =>
-      fixture.registry.set(
-        mocks.presentations,
+      fixture.setPresentations(
         new Map([
           [fixture.environmentId, presentation("Desk", { checkedAt, windows: [] }, "offline")],
         ]),
@@ -254,7 +244,7 @@ describe("SidebarUsageLimits", () => {
     );
     await expect.element(popup().getByText("Unknown", { exact: true }).first()).toBeVisible();
     await expect.element(trigger()).toHaveAccessibleDescription(/5-hour, Unknown.*weekly, Unknown/);
-    await act(() => fixture.registry.set(mocks.presentations, new Map()));
+    await act(() => fixture.setPresentations(new Map()));
     await expect
       .element(popup().getByText("Enable Claude in Agents settings to see session limits."))
       .toBeVisible();
@@ -269,19 +259,19 @@ describe("SidebarUsageLimits", () => {
     using fixture = setup("limits-refresh");
     await using _screen = await render(fixture.view());
     await vi.waitFor(() =>
-      expect(mocks.refresh).toHaveBeenCalledExactlyOnceWith({
+      expect(fixture.refresh).toHaveBeenCalledExactlyOnceWith({
         environmentId: fixture.environmentId,
-        input: { limitsOnly: true },
+        input: { limitsOnly: true, fresh: false },
       }),
     );
     await userEvent.click(trigger());
     await expect.element(popup().getByRole("button", { name: "Refresh limits" })).toBeEnabled();
     await userEvent.keyboard("{Escape}");
     await userEvent.click(trigger());
-    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(fixture.refresh).toHaveBeenCalledTimes(1);
     let finish!: () => void;
     using _release = { [Symbol.dispose]: () => finish?.() };
-    mocks.refresh.mockImplementationOnce(
+    fixture.refresh.mockImplementationOnce(
       () =>
         new Promise<void>((resolve) => {
           finish = resolve;
@@ -289,38 +279,39 @@ describe("SidebarUsageLimits", () => {
     );
     await userEvent.click(popup().getByRole("button", { name: "Refresh limits" }));
     await expect.element(popup().getByRole("button", { name: "Refreshing…" })).toBeDisabled();
-    expect(mocks.refresh).toHaveBeenCalledTimes(2);
+    expect(fixture.refresh).toHaveBeenCalledTimes(2);
     await act(async () => {
       finish();
     });
     await expect.element(popup().getByRole("button", { name: "Refresh limits" })).toBeEnabled();
-    mocks.refresh.mockRejectedValueOnce(new Error("Probe failed"));
+    fixture.refresh.mockRejectedValueOnce(new Error("Probe failed"));
     await userEvent.click(popup().getByRole("button", { name: "Refresh limits" }));
     await expect.element(popup().getByRole("alert")).toHaveTextContent("Could not refresh limits.");
     await act(() =>
-      fixture.registry.set(
-        mocks.presentations,
+      fixture.setPresentations(
         new Map([[fixture.environmentId, presentation("Desk", snapshot(), "offline")]]),
       ),
     );
     clock.mockReturnValue(Date.parse("2026-12-09T12:06:00.000Z"));
     await act(() =>
-      fixture.registry.set(
-        mocks.presentations,
+      fixture.setPresentations(
         new Map([
           [
             fixture.environmentId,
-            presentation("Desk", { ...snapshot(), checkedAt: "2026-12-09T12:06:00.000Z" }),
+            presentation("Desk", {
+              ...snapshot(),
+              checkedAt: "2026-12-09T12:06:00.000Z",
+            }),
           ],
         ]),
       ),
     );
-    await vi.waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(fixture.refresh).toHaveBeenCalledTimes(4));
     await expect.element(popup().getByRole("alert")).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     clock.mockReturnValue(Date.parse("2026-12-09T12:12:00.000Z"));
     await userEvent.click(trigger());
-    await vi.waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(5));
+    await vi.waitFor(() => expect(fixture.refresh).toHaveBeenCalledTimes(5));
     await userEvent.keyboard("{Escape}");
   });
 
@@ -339,7 +330,7 @@ describe("SidebarUsageLimits", () => {
     await userEvent.click(trigger());
     await userEvent.click(popup().getByRole("button", { name: "Refresh limits" }));
     await expect.element(popup().getByRole("button", { name: "Refreshing…" })).toBeDisabled();
-    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(fixture.refresh).not.toHaveBeenCalled();
     await act(async () => {
       finish();
       await external;
@@ -350,29 +341,32 @@ describe("SidebarUsageLimits", () => {
 
   it("respects permissions and opens existing usage-access consent without granting it implicitly", async () => {
     using fixture = setup("limits-consent");
-    fixture.registry.set(mocks.canRefresh(fixture.environmentId), false);
+    fixture.setCanRefresh(false);
     await using _screen = await render(fixture.view());
     await userEvent.click(trigger());
     await expect.element(popup().getByRole("button", { name: "Refresh limits" })).toBeDisabled();
-    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(fixture.refresh).not.toHaveBeenCalled();
     await act(() => {
-      fixture.registry.set(mocks.canManage(fixture.environmentId), false);
-      fixture.registry.set(
-        mocks.presentations,
+      fixture.setCanManage(false);
+      fixture.setPresentations(
         new Map([
           [
             fixture.environmentId,
-            presentation("Desk", { checkedAt, windows: [], needsUsageAccess: true }),
+            presentation("Desk", {
+              checkedAt,
+              windows: [],
+              needsUsageAccess: true,
+            }),
           ],
         ]),
       );
     });
     await expect.element(popup().getByRole("button", { name: "Set up" })).toBeDisabled();
-    await act(() => fixture.registry.set(mocks.canManage(fixture.environmentId), true));
+    await act(() => fixture.setCanManage(true));
     await userEvent.click(popup().getByRole("button", { name: "Set up" }));
     await expect.element(page.getByRole("dialog", { name: "Show agent usage?" })).toBeVisible();
-    expect(mocks.save).not.toHaveBeenCalled();
-    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(fixture.save).not.toHaveBeenCalled();
+    expect(fixture.refresh).not.toHaveBeenCalled();
     await userEvent.keyboard("{Escape}");
   });
 

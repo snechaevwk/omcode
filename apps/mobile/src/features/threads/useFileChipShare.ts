@@ -6,8 +6,8 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
-import { msg, useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { useMessages, msg, useGT } from "gt-react-native";
+
 import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Platform, ToastAndroid } from "react-native";
 
@@ -25,8 +25,9 @@ export function useFileChipShare(
   environmentId: EnvironmentId,
   threadId: ThreadId,
   sourceIdentifier: string,
-  onSavedToPhotos?: () => void,
+  onSavedToPhotos?: (at: number) => void,
 ) {
+  const m = useMessages();
   const gt = useGT();
   const connection = usePreparedConnection(environmentId);
   const httpBaseUrl = Option.isSome(connection) ? connection.value.httpBaseUrl : null;
@@ -73,7 +74,7 @@ export function useFileChipShare(
           const folder = libraryKind === "video" ? "Movies/T3 Code" : "Pictures/T3 Code";
           ToastAndroid.show(gt`Saved to ${{ folder }}`, ToastAndroid.SHORT);
         } else if (Platform.OS === "ios") {
-          if (onSavedToPhotos) onSavedToPhotos();
+          if (onSavedToPhotos) onSavedToPhotos(Date.now());
           else AccessibilityInfo.announceForAccessibility(m(msg("Saved to Photos")));
         }
         return;

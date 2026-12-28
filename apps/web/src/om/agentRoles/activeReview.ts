@@ -21,6 +21,7 @@ export function withReviewStatus<Status extends string>(
   review: AgentRolesActiveThread | null,
 ): Status | "working" {
   if (review === null) return status;
-  if (status === "approval" || status === "input" || status === "request") return status;
+  if (status === "approval" || status === "input" || status === "request" || status === "action")
+    return status;
   return status === "preparing" ? status : "working";
 }
