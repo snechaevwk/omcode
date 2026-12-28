@@ -145,7 +145,8 @@ import {
   useThreadActions,
 } from "../hooks/useThreadActions";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
-import { useProjectPin } from "../hooks/useProjectGroupUpdate";
+import { useProjectGroupUpdate, useProjectPin } from "../hooks/useProjectGroupUpdate";
+import { useRemoveProjectMembers } from "../hooks/useRemoveProjectMembers";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
@@ -261,7 +262,7 @@ import {
 } from "~/om/SidebarProjectGroupHeader";
 import { openProjectRoutines } from "~/om/ProjectRoutinesDialog";
 import { canSettleRun, useProjectsWithRoutines, useRoutineDestinations } from "~/om/routineThreads";
-import { useProjectGroupCommands } from "./settings/useProjectGroupCommands";
+import { projectGroupTitleNeedsUpdate } from "./settings/ProjectSettingsPanel.logic";
 
 const EMPTY_OM_COUNTS = countThreadStates([]);
 import {
@@ -1667,8 +1668,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const group = projectGroupsRef.current.find((candidate) => candidate.projectKey === groupKey);
     if (group) openRoutinesForGroup(group);
   });
-  const { renameGroup: omRenameGroup, removeMembers: omRemoveGroupMembers } =
-    useProjectGroupCommands();
+  const { updateProjectGroup } = useProjectGroupUpdate();
+  const removeProjectMembers = useRemoveProjectMembers();
+  const allProjectGroups = useSidebarProjectGroups();
   const [omRenamingGroupKey, setOmRenamingGroupKey] = useState<string | null>(null);
   const omOpenProjectGroupMenu = useStableCallback(
     (groupKey: string, position: { x: number; y: number }) => {
@@ -1726,18 +1728,31 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   ref.environmentId === routeThread.environmentId &&
                   ref.projectId === routeThread.projectId,
               );
-            const removed = await omRemoveGroupMembers(group, group.memberProjects, false);
-            if (removed && routeInGroup) void router.navigate({ to: "/", replace: true });
+            const allMembers =
+              allProjectGroups.find((candidate) => candidate.projectKey === groupKey)
+                ?.memberProjects ?? group.memberProjects;
+            await removeProjectMembers(group.memberProjects, group, allMembers);
+            if (routeRef && routeInGroup && readThreadShell(routeRef) === null) {
+              void router.navigate({ to: "/", replace: true });
+            }
             return;
           }
         }
       })();
     },
   );
-  const omEndProjectRename = useStableCallback((groupKey: string, title: string | null) => {
+  const omEndProjectRename = useStableCallback((groupKey: string, value: string | null) => {
     setOmRenamingGroupKey(null);
     const group = projectGroupsRef.current.find((candidate) => candidate.projectKey === groupKey);
-    if (title !== null && group) void omRenameGroup(group, title, true);
+    if (value === null || !group) return;
+    const title = value.trim();
+    if (!title) {
+      toastManager.add({ type: "warning", title: gt`Project title cannot be empty` });
+      return;
+    }
+    if (projectGroupTitleNeedsUpdate(group.memberProjects, title, true)) {
+      void updateProjectGroup(group.memberProjects, { title }, gt`Failed to rename project`);
+    }
   });
 
   const {

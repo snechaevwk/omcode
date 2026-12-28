@@ -10,7 +10,9 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import type { CheckoutState } from "../../apps/server/src/om/agentRoles/checkout.ts";
 import { BUILTIN_ROLES } from "../../apps/server/src/om/agentRoles/presets.ts";
