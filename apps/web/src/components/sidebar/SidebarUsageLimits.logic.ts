@@ -1,10 +1,8 @@
 import type { EnvironmentPresentationWithProviders } from "@t3tools/client-runtime/state/presentation";
-import type {
-  EnvironmentId,
-  ProviderInstanceId,
-  ServerConfig,
-  ServerProviderUsageLimits,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerConfig } from "@t3tools/contracts/server";
+import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
 import {
   collectProviderUsageLimits,
   instanceHubs,

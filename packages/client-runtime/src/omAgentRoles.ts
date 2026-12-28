@@ -2,8 +2,9 @@
  * Agent roles (OM Code fork feature): the roles document, a thread's setup and review state, and
  * the commands that change them. Shared by web and mobile.
  */
-import { WS_METHODS } from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import type * as EnvironmentRegistry from "./connection/registry.ts";
 import {

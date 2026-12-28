@@ -1,6 +1,6 @@
 // How a new thread's draft is set up, and the setup a project's next draft starts from: the one
 // last sent there. A thread's own setup lives on the server once it exists.
-import { DEFAULT_THREAD_SETUP, type ThreadSetup } from "@t3tools/contracts";
+import { DEFAULT_THREAD_SETUP, type ThreadSetup } from "@t3tools/contracts/omAgentRoles";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 

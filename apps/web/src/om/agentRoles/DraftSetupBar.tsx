@@ -1,6 +1,6 @@
 // Under a new thread's headline: how the thread will run. Sent with its first message.
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
 import { useEnvironmentQuery } from "~/state/query";
 

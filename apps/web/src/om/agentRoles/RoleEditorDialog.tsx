@@ -1,10 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type AgentRole,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+import { type AgentRole } from "@t3tools/contracts/omAgentRoles";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { createModelSelection } from "@t3tools/shared/model";
 import { T, useGT } from "gt-react";
 import { useState } from "react";

@@ -1,4 +1,4 @@
-import type { ScheduledTask } from "@t3tools/contracts";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { T, useGT } from "gt-react";
 
 import { ScheduledRelativeLabel } from "~/components/settings/ScheduledRelativeLabel";

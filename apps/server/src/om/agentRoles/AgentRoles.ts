@@ -12,23 +12,27 @@ import {
   type AgentRolesUsage,
   agentRoleMainThreadId,
   agentRoleThreadId,
-  CommandId,
   type GuardRating,
   guardVerdict,
   isThreadReviewBusy,
-  MessageId,
   OM_AGENT_ROLE_ORIGIN,
   OM_THREAD_SETUP_CONTEXT_KIND,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2UserInputQuestion,
-  ProjectId,
   type ReviewEntry,
+  type ThreadReviewState,
+  type ThreadSetup,
+} from "@t3tools/contracts/omAgentRoles";
+import {
+  CommandId,
+  MessageId,
+  ProjectId,
   type RunId,
   type RuntimeRequestId,
   ThreadId,
-  type ThreadReviewState,
-  type ThreadSetup,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import {
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2UserInputQuestion,
+} from "@t3tools/contracts/orchestrationV2";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";

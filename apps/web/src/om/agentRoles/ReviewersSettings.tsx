@@ -7,7 +7,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { AgentRole, AgentRoleKind, EnvironmentId } from "@t3tools/contracts";
+import type { AgentRole, AgentRoleKind } from "@t3tools/contracts/omAgentRoles";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { msg, T, useGT, useMessages } from "gt-react";
 import {
   CopyIcon,

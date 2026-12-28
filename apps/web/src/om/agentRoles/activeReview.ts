@@ -1,6 +1,7 @@
 // The sidebar's view of reviews: a thread whose reviewers or publishing are still going reads as
 // working, even while the work happens in reviewer threads the sidebar does not list.
-import type { AgentRolesActiveThread, EnvironmentId } from "@t3tools/contracts";
+import type { AgentRolesActiveThread } from "@t3tools/contracts/omAgentRoles";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { useEnvironmentQuery } from "~/state/query";
 

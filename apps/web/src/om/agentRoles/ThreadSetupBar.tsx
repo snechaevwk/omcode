@@ -1,7 +1,7 @@
 // How a thread runs around its main agent: plan first, autonomy, whether the work ends with a pull
 // request, and its reviewers. A new thread's draft and a running thread share it.
 import { useNavigate } from "@tanstack/react-router";
-import type { AgentRole, ThreadSetup } from "@t3tools/contracts";
+import type { AgentRole, ThreadSetup } from "@t3tools/contracts/omAgentRoles";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon } from "lucide-react";
 

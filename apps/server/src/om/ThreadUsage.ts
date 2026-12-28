@@ -6,14 +6,14 @@
 import type {
   OrchestrationV2ThreadShell,
   OrchestrationV2ThreadShellSnapshot,
-  ThreadUsageSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ThreadUsageSummary } from "@t3tools/contracts/omThreadUsage";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { UsageService, type CurrentRateTables } from "../usage/UsageService.ts";
-import { priceUsage } from "../usage/usagePricing.ts";
+import { priceUsageWithCacheSavings } from "../usage/usagePricing.ts";
 
 export interface TurnUsageRecord {
   readonly model: string;
@@ -76,7 +76,7 @@ export function summarizeTurnUsage(
     cachedInputTokens += record.cachedInputTokens;
     outputTokens += record.outputTokens;
     reasoningTokens += record.reasoningTokens;
-    const priced = priceUsage(
+    const priced = priceUsageWithCacheSavings(
       tables.rates,
       {
         model: record.model,
