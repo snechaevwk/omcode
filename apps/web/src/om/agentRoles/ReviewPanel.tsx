@@ -9,7 +9,6 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   type AgentRolesControlInput,
-  type EnvironmentId,
   GUARD_AREAS,
   type GuardArea,
   type GuardRisk,
@@ -18,7 +17,8 @@ import {
   type ReviewEntry,
   type ReviewSeverity,
   type ThreadReviewState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/omAgentRoles";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type Msg, msg, T, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon, ExternalLinkIcon, ShieldCheckIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";

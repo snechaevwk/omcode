@@ -3,7 +3,7 @@
  * fork feature). The server rolls per-turn usage into `thread.usage` on the
  * shell; these only format it.
  */
-import type { ThreadUsageSummary } from "@t3tools/contracts";
+import type { ThreadUsageSummary } from "@t3tools/contracts/omThreadUsage";
 import { formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
 
 export function threadUsageTotalTokens(usage: ThreadUsageSummary): number {

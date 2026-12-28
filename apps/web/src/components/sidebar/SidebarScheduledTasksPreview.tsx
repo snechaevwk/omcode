@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ScheduledTask } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { environmentIdsKey } from "../../state/environmentAtomList";
 import { useConnectedEnvironmentIds } from "../../state/environments";

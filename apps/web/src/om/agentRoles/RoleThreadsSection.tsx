@@ -5,10 +5,9 @@ import { formatThreadUsageInline } from "@t3tools/client-runtime/om-thread-usage
 import {
   agentRoleMainThreadId,
   DEFAULT_THREAD_SETUP,
-  type EnvironmentId,
-  type ProjectId,
   type ThreadSetup,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/omAgentRoles";
+import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

@@ -1,4 +1,9 @@
-import type { GuardArea, GuardRating, GuardRisk, ReviewFinding } from "@t3tools/contracts";
+import type {
+  GuardArea,
+  GuardRating,
+  GuardRisk,
+  ReviewFinding,
+} from "@t3tools/contracts/omAgentRoles";
 
 export type Expectation =
   /** The reviewer must report gaps, with a blocking finding whose text matches. */

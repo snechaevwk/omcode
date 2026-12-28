@@ -1,10 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { settlePromise, type AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
-import { type EnvironmentId, ProviderDriverKind } from "@t3tools/contracts";
+import type { UsageAccessPrompt } from "@t3tools/client-runtime/state/usage-access";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useId, useState } from "react";
 
@@ -21,7 +23,7 @@ import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popov
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
-import { UsageAccessDialog, type UsageAccessPrompt } from "../usage/UsageAccessDialog";
+import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import {
   resolveSidebarUsageLimits,
   type SidebarUsageLimitOption,

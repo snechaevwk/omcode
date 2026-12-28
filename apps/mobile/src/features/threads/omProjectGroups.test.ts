@@ -2,7 +2,10 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { omThreadStateOf } from "@t3tools/client-runtime/om-thread-states";
 import { describe, expect, it } from "vite-plus/test";
 
-import { groupActiveRowsByProject, type ThreadListV2ProjectGrouping } from "./omProjectGroups";
+import {
+  groupActiveRowsByProject,
+  type ThreadListV2ProjectGrouping,
+} from "@t3tools/client-runtime/state/om-project-groups";
 
 function row(id: string, projectId: string, options: { pinned?: boolean } = {}) {
   const thread = { id, projectId } as unknown as EnvironmentThreadShell;

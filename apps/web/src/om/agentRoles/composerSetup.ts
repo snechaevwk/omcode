@@ -4,13 +4,12 @@
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import {
   type AgentRole,
-  type EnvironmentId,
   OM_THREAD_SETUP_CONTEXT_KIND,
-  type OrchestrationMessageContext,
-  type ProjectId,
   type ThreadSetup,
   threadSetupIsActive,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/omAgentRoles";
+import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import {
   formatComposerContextReference,

@@ -1,4 +1,4 @@
-import type { ThreadUsageSummary } from "@t3tools/contracts";
+import type { ThreadUsageSummary } from "@t3tools/contracts/omThreadUsage";
 
 /** Usage of several threads added up; null when none reported any. */
 export const sumUsage = (

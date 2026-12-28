@@ -10,7 +10,7 @@ import {
   type ReviewEntry,
   type ReviewFinding,
   type ThreadSetup,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/omAgentRoles";
 import * as Schema from "effect/Schema";
 
 import { changeAreas, type CheckoutState } from "./checkout.ts";

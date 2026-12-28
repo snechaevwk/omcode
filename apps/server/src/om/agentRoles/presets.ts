@@ -1,6 +1,6 @@
 // The reviewers a fresh install starts with. Models are left to the thread so they work with whatever
 // providers are set up; the Critic catches more on a different model family than the main agent.
-import { AgentRole, AgentRolesDocument } from "@t3tools/contracts";
+import { AgentRole, AgentRolesDocument } from "@t3tools/contracts/omAgentRoles";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
