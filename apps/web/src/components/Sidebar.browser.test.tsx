@@ -1105,6 +1105,10 @@ describe("sidebar settled placement", () => {
 
   // regression: #61399 Settled rows drew the project icon after the layout hid it
   it("hides the project icon on a settled row when the layout hides it", async () => {
+    using grouping = new DisposableStack();
+    const previousGrouping = useSidebarGroupingStore.getState();
+    grouping.defer(() => useSidebarGroupingStore.setState(previousGrouping));
+    useSidebarGroupingStore.getState().setGroupByProject(false);
     const previousSettings = getClientSettings();
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,

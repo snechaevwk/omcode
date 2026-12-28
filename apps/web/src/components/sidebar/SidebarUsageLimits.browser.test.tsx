@@ -16,7 +16,7 @@ import "~/index.css";
 import { act, render } from "../../../test/render";
 import { serverEnvironment } from "../../state/server";
 import { SharedTooltipProvider } from "../ui/shared-tooltip";
-import { SidebarMenu, SidebarProvider } from "../ui/sidebar";
+import { Sidebar, SidebarMenu, SidebarProvider } from "../ui/sidebar";
 import { SidebarChromeFooter } from "./SidebarChrome";
 import { SidebarUsageLimitsPopover, useSidebarUsageLimitsSelection } from "./SidebarUsageLimits";
 import type { SidebarUsageLimitsPresentation } from "./SidebarUsageLimits.logic";
@@ -135,7 +135,9 @@ function setup(id: string) {
         <SharedTooltipProvider>
           <SidebarProvider>
             {footer ? (
-              <SidebarChromeFooter isElectron={false} />
+              <Sidebar collapsible="none">
+                <SidebarChromeFooter isElectron={false} />
+              </Sidebar>
             ) : (
               <LimitsFixture
                 environmentId={environmentId}

@@ -1838,6 +1838,7 @@ function ScheduledTaskEditorForm({
   };
   const modelDisabled =
     saving || !connected || !canOperate || (!!draft.threadId && !boundModelSelection);
+  const modelFieldLabel = draft.threadId ? gt`Thread model` : gt`Model`;
 
   const reportFailure = (title: string, error: unknown) => {
     toastManager.add(
@@ -2278,7 +2279,7 @@ function ScheduledTaskEditorForm({
             />
           </Field>
 
-          <Field label={draft.threadId ? gt`Thread model` : gt`Model`}>
+          <Field label={modelFieldLabel}>
             <div className="flex flex-wrap items-center gap-1.5">
               <ProviderModelPicker
                 environmentId={environmentId}
@@ -2290,7 +2291,7 @@ function ScheduledTaskEditorForm({
                 modelOptionsByInstance={modelOptionsByInstance}
                 isComposerOwned={false}
                 triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                settingLabel={gt`Model`}
+                settingLabel={modelFieldLabel}
                 onInstanceModelChange={(instanceId, model) => {
                   if (instanceId === activeSelection?.instanceId && model === activeSelection.model)
                     return;

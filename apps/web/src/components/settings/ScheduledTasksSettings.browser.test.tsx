@@ -303,7 +303,7 @@ describe("ScheduledTasksSettings", () => {
     await using screen = await render(<ScheduledTasksSettings />);
     const edit = screen.getByRole("button", { name: "Edit Review issues" });
     await edit.click();
-    await page.getByRole("button", { name: "Bound model", exact: true }).click();
+    await page.getByRole("button", { name: "Thread model: Bound model", exact: true }).click();
     await page.getByRole("option", { name: /Plain model/ }).click();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     expect(state.setThreadModel).not.toHaveBeenCalled();
@@ -314,7 +314,7 @@ describe("ScheduledTasksSettings", () => {
     expect(state.setThreadModel).not.toHaveBeenCalled();
 
     await edit.click();
-    await page.getByRole("button", { name: "Bound model", exact: true }).click();
+    await page.getByRole("button", { name: "Thread model: Bound model", exact: true }).click();
     // The task's original model differs from the thread's current one. Re-selecting
     // the original model is a real change to the thread.
     await page.getByRole("option", { name: /GPT-5.4/ }).click();
@@ -395,7 +395,7 @@ describe("ScheduledTasksSettings", () => {
       runs: "in one thread",
       threadId: task.threadId,
       hidden: "gpt-5.5",
-      name: "Model: Bound model",
+      name: "Thread model: Bound model",
     },
   ])("names the hidden model of a task that runs $runs", async ({ threadId, hidden, name }) => {
     const selection = setupEffortTask();
